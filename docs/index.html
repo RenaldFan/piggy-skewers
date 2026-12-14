@@ -1,0 +1,2540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#362443">
+<title>猪猪串串贴 · 兔兔夜市蜜糖摊</title>
+<meta name="description" content="划过同色小猪，合缝爆糖。和围巾猪猪一起守住兔兔的夜市蜜糖摊。">
+<meta property="og:title" content="猪猪串串贴 · 兔兔夜市蜜糖摊">
+<meta property="og:description" content="拉一串小猪，听糖壳轻响。今晚 60 手，来比比谁的高光更甜！">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://renaldfan.github.io/piggy-skewers/">
+<meta property="og:image" content="https://renaldfan.github.io/piggy-skewers/share-cover.jpg">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="960">
+<meta property="og:image:alt" content="猪猪与兔兔在暖灯下捧出彩色糖串">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ffb2a1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f5435a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Cg%20stroke%3D%22%23702638%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%3E%0A%3Cpath%20fill%3D%22%23ff897d%22%20d%3D%22M6%2033Q-2%201%2022%2015H42Q66%201%2058%2033Z%22%2F%3E%0A%3Cpath%20fill%3D%22url(%23s)%22%20d%3D%22M3%2035C3%203%2061%203%2061%2035S3%2067%203%2035Z%22%2F%3E%0A%3Cpath%20fill%3D%22%238dd653%22%20d%3D%22M31%2012Q19%204%2016%2017L26%2015L24%2021L32%2017L40%2021L38%2015L48%2018Q45%207%2035%2012L37%204L30%203Z%22%2F%3E%0A%3Cellipse%20cx%3D%2232%22%20cy%3D%2242%22%20rx%3D%2210%22%20ry%3D%227%22%20fill%3D%22%23ffc4a1%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23572734%22%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2234%22%20r%3D%223.6%22%2F%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2234%22%20r%3D%223.6%22%2F%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2242%22%20r%3D%221.7%22%2F%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2242%22%20r%3D%221.7%22%2F%3E%3C%2Fg%3E%0A%3Cpath%20d%3D%22M13%2026L18%2023%22%20stroke%3D%22white%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse,#7b4259,#291d3c);user-select:none;-webkit-user-select:none}
+main{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);display:grid;place-items:center;grid-template:100% / 100%}
+canvas{display:block;touch-action:none;-webkit-touch-callout:none;box-shadow:0 0 60px #21112c88}
+</style>
+</head>
+<body>
+<main id="stage"><canvas role="application" aria-label="猪猪串串贴"></canvas></main>
+<script>
+'use strict';
+// engine/paths
+const rules = Object.freeze({
+  laneCount: 4,
+  laneCapacity: 11,
+  initialCount: 8,
+  refillFloor: 8,
+  colorCount: 4,
+  minExtract: 2,
+  minSnap: 2,
+  seedPacketSize: 6,
+  structuredPacketRate: 0.4,
+  bridgeManualThreshold: 5,
+  bridgeSnapThreshold: 2,
+  maxBridges: 2,
+  maxBridgeSpawnPerTurn: 1,
+  energyCapacity: 12,
+  rescueClearCount: 3,
+  warningCount: 10,
+  criticalCount: 11,
+  recoveryCount: 9,
+  graceTurns: 1,
+  firstBlessingTurn: 16,
+  secondBlessingTurn: 36,
+  bridgeEvolutionTurn: 37,
+  standardRunTurns: 60,
+});
+const recipes = ['三颗成糖', '跨串成糖', '单串成糖'];
+const talents = ['拉丝缓串', '拉丝充能', '拉丝弹尾'];
+const position = (j, k) => ({
+  x: 195 + (j - 1.5) * 62 + 10 * Math.sin(0.58 * k - 0.8),
+  y: 162 + 52 * k,
+});
+const point = (s, j, k) => ({ j, k, id: s.lanes[j]?.[k]?.id });
+const playable = (s) => !s.end && !s.choice;
+const danger = (s) => s.lanes.flatMap((a, j) => (a.length === rules.criticalCount ? [j] : []));
+function tailLink(a) {
+  return a.length === rules.criticalCount && !a.some((b, k) => k && b.color === a[k - 1].color);
+}
+
+function joins(s, p, q) {
+  if (Math.abs(p.j - q.j) + Math.abs(p.k - q.k) !== 1) return false;
+  const a = s.lanes[p.j],
+    left = a[p.k],
+    right = s.lanes[q.j][q.k];
+  return (
+    left.bridge ||
+    right.bridge ||
+    left.color === right.color ||
+    (p.j === q.j && Math.min(p.k, q.k) === a.length - 2 && tailLink(a))
+  );
+}
+function extendable(s, path, q) {
+  if (!q || !Number.isInteger(q.j) || !Number.isInteger(q.k) || !q.id || s.lanes[q.j]?.[q.k]?.id !== q.id)
+    return false;
+  const p = path.at(-1);
+  return !p || (joins(s, p, q) && !path.some((t) => t.id === q.id || (t.j === q.j && p.j !== q.j)));
+}
+function valid(s, path) {
+  if (
+    !playable(s) ||
+    !Array.isArray(path) ||
+    path.length < rules.minExtract ||
+    path.length > rules.laneCapacity * rules.laneCount
+  )
+    return false;
+  // Array.every would skip missing entries in a sparse gesture.
+  const prefix = [];
+  for (const q of path) {
+    if (!extendable(s, prefix, q)) return false;
+    prefix.push(q);
+  }
+  return true;
+}
+function neighbors(s, path) {
+  const { j, k } = path.at(-1);
+  return [point(s, j, k - 1), point(s, j, k + 1), point(s, j - 1, k), point(s, j + 1, k)].filter((q) =>
+    extendable(s, path, q)
+  );
+}
+function pairs(s) {
+  const list = [];
+  s.lanes.forEach((a, j) =>
+    a.forEach((b, k) => {
+      const p = point(s, j, k);
+      for (const q of [point(s, j, k + 1), point(s, j + 1, k)]) if (q.id && joins(s, p, q)) list.push([p, q]);
+    })
+  );
+  return list;
+}
+// A reversed path has the same gaps. Keep each set of selected IDs only once.
+function paths(s) {
+  if (!playable(s)) return [];
+  const list = [],
+    seen = new Set();
+  function visit(path) {
+    if (path.length > 1) {
+      const key = path
+        .map((p) => p.id)
+        .sort((a, b) => a - b)
+        .join(',');
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(path);
+      }
+    }
+    for (const q of neighbors(s, path)) visit([...path, q]);
+  }
+  s.lanes.forEach((a, j) => a.forEach((_, k) => visit([point(s, j, k)])));
+  return list;
+}
+function hit(s, pt, allow = () => true) {
+  let nearest,
+    min = 28.001;
+  s.lanes.forEach((a, j) =>
+    a.forEach((b, k) => {
+      if (!allow(j, b.id)) return;
+      const { x, y } = position(j, k),
+        d = Math.hypot(x - pt.x, y - pt.y);
+      if (d < min) {
+        nearest = point(s, j, k);
+        min = d;
+      }
+    })
+  );
+  return nearest;
+}
+// Project legal candidates onto the remaining segment. A 4px dead band at
+// cell boundaries prevents toggling when a finger rests between two beads.
+function sweep(s, path, from, to, allow = () => true, notify = () => {}) {
+  if (!path.length || !path.every((p) => s.lanes[p.j]?.[p.k]?.id === p.id)) return [];
+  const result = path.slice(),
+    dx = to.x - from.x,
+    dy = to.y - from.y,
+    len2 = dx * dx + dy * dy;
+  if (!len2) return result;
+  let cursor = 0;
+  for (let i = 0; i < rules.laneCapacity * rules.laneCount; i++) {
+    const prev = result.at(-2),
+      last = result.at(-1),
+      options = neighbors(s, result);
+    if (prev) options.push(prev);
+    const start = position(last.j, last.k);
+    let next,
+      time = 2;
+    for (const p of options) {
+      if (!allow(p.j, p.id)) continue;
+      const { x, y } = position(p.j, p.k);
+      const t = Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / len2);
+      if (t <= cursor || t >= time) continue;
+      const u = from.x + dx * t,
+        v = from.y + dy * t,
+        d = Math.hypot(x - u, y - v);
+      if (d <= 28 && d + 4 < Math.hypot(start.x - u, start.y - v)) {
+        next = p;
+        time = t;
+      }
+    }
+    if (!next) break;
+    if (next === prev) result.pop();
+    else result.push(next);
+    notify(result.length, next === prev);
+    cursor = time;
+  }
+  return result;
+}
+
+// engine/core
+
+
+function dailySeed(date = new Date()) {
+  const d = new Date(date.getTime() + 8 * 3600000);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+}
+function random(stream) {
+  let t = (stream.state = (stream.state + 0x6d2b79f5) >>> 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function packet(stream) {
+  const color = () => Math.floor(random(stream) * rules.colorCount);
+  if (random(stream) >= rules.structuredPacketRate)
+    return Array.from({ length: rules.seedPacketSize }, color);
+  const other = (c) => (c + 1 + Math.floor(random(stream) * (rules.colorCount - 1))) % rules.colorCount;
+  const a = color(),
+    b = other(a),
+    c = other(b);
+  return [a, b, c, c, b, a];
+}
+function stock(q) {
+  while (q.colors.length < rules.refillFloor + 2) q.colors.push(...packet(q));
+}
+function feed(s, j) {
+  const q = s.queues[j],
+    bead = { id: s.nextId++, color: q.colors.shift(), bridge: false };
+  s.lanes[j].unshift(bead);
+  stock(q);
+  return bead;
+}
+function ensurePair(s) {
+  if (pairs(s).length) return false;
+  // A deterministic swap guarantees a pair, preserving all colours, IDs and queues.
+  const a = s.lanes[0],
+    i = a.findIndex((b, k) => a.slice(0, k).some((u) => u.color === b.color));
+  const k = a.findIndex((b) => b.color === a[i].color);
+  [a[k + 1], a[i]] = [a[i], a[k + 1]];
+  return true;
+}
+function create(seed, daily = false) {
+  const s = {
+    seed: seed >>> 0,
+    daily,
+    lanes: [[], [], [], []],
+    queues: [],
+    nextId: 1,
+    pointer: 0,
+    turn: 0,
+    score: 0,
+    energy: 0,
+    choice: 0,
+    recipe: null,
+    talent: null,
+    end: null,
+    rescues: 0,
+    waves: 0,
+    medals: 0,
+    highlight: null,
+  };
+  for (let j = 0; j < rules.laneCount; j++) {
+    const q = { state: (s.seed ^ Math.imul(j + 1, 0x9e3779b9)) >>> 0, colors: [] };
+    s.queues.push(q);
+    stock(q);
+    for (let k = 0; k < rules.initialCount; k++) feed(s, j);
+  }
+  ensurePair(s);
+  return s;
+}
+function choose(s, index) {
+  const label = (s.choice === 1 ? recipes : talents)[index];
+  if (!s.choice || !Number.isInteger(index) || !label) return s;
+  return { ...s, [s.choice === 1 ? 'recipe' : 'talent']: label, choice: 0 };
+}
+const pointsFor = ({ H, N, E, R, X }) =>
+  10 * H + 5 * (H - N) + 10 * E + 10 * Math.max(0, R - 1) + 10 * X;
+function pressure(turn, m, talent, grace) {
+  if (grace || turn <= 8 || turn >= rules.standardRunTurns) return 0;
+  return Math.max(
+    0,
+    (turn < rules.bridgeEvolutionTurn ? 1 : 2) -
+      Number(m.W >= 2 || m.R >= 2) -
+      Number(talent === talents[0] && m.b > 0)
+  );
+}
+function split(s, path) {
+  const lanes = s.lanes.map((a) => a.slice()),
+    gaps = [],
+    route = [],
+    turn = s.turn + 1;
+  let b = 0;
+  for (const { j, k } of path) {
+    if (!gaps[j]) {
+      gaps[j] = { j, k, n: 0, depth: 0 };
+      route.push(j);
+    }
+    const g = gaps[j];
+    g.k = Math.min(g.k, k);
+    g.n++;
+    if (lanes[j][k].bridge) b++;
+  }
+  const m = {
+    N: path.length,
+    H: path.length,
+    b,
+    W: 0,
+    R: 0,
+    E: 0,
+    X: 0,
+    route,
+    gaps,
+    events: [],
+    tails: [],
+    turn,
+  };
+  for (const j of route) {
+    const g = gaps[j],
+      a = lanes[j];
+    g.removed = a.splice(g.k, g.n);
+    g.force = turn >= rules.bridgeEvolutionTurn ? b : 0;
+  }
+  // Each pass resolves one wave simultaneously on every still-open gap.
+  for (let wave = 1; ; wave++) {
+    let changed = false;
+    for (const j of route) {
+      const g = gaps[j],
+        a = lanes[j],
+        k = g.k;
+      if (g.depth !== wave - 1 || k === 0 || k === a.length) continue;
+      const l = a[k - 1].color,
+        r = a[k].color,
+        gold = l !== r;
+      if (gold && !g.force) continue;
+      if (gold) g.force--;
+      let lo = k - 1,
+        hi = k + 1;
+      while (lo && a[lo - 1].color === l) lo--;
+      while (hi < a.length && a[hi].color === r) hi++;
+      const beads = a.splice(lo, hi - lo);
+      m.events.push({ wave, j, k, lo, beads, gold });
+      m.H += beads.length;
+      if (!g.depth) m.R++;
+      g.k = lo;
+      g.depth = m.W = wave;
+      m.E++;
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  if (b && s.talent === talents[2]) {
+    for (const j of route) {
+      const a = lanes[j];
+      if (a.length && !a.at(-1).bridge) {
+        m.tails.push({ j, bead: a.pop() });
+        m.X++;
+      }
+    }
+  }
+  m.points = pointsFor(m);
+  m.grace = danger(s);
+  m.saved = m.grace.length > 0 && m.grace.every((j) => lanes[j].length <= rules.recoveryCount);
+  m.failed = m.grace.length > 0 && !m.saved;
+  m.push = pressure(turn, m, s.talent, m.grace.length);
+  return { lanes, m };
+}
+function glaze(s, m) {
+  if (
+    m.b ||
+    !(
+      m.N >= rules.bridgeManualThreshold ||
+      m.W >= rules.bridgeSnapThreshold ||
+      (s.recipe === recipes[0] && m.N >= 3) ||
+      (s.recipe === recipes[1] && m.route.length >= 2 && m.E) ||
+      (s.recipe === recipes[2] && m.route.length === 1)
+    )
+  )
+    return;
+  if (s.lanes.reduce((sum, a) => sum + a.filter((b) => b.bridge).length, 0) >= rules.maxBridges) return;
+  const order = m.gaps.filter(Boolean).sort((a, b) => b.depth - a.depth || b.k - a.k || a.j - b.j);
+  for (let j = 0; j < rules.laneCount; j++) if (!m.gaps[j]) order.push({ j, k: 0 });
+  for (const { j, k } of order) {
+    const a = s.lanes[j];
+    for (let dist = 0; dist <= a.length; dist++) {
+      for (const i of [k + dist, k - dist - 1])
+        if (a[i] && !a[i].bridge) {
+          a[i] = { ...a[i], bridge: true };
+          m.spawn = a[i].id;
+          return;
+        }
+    }
+  }
+}
+function supply(s, m) {
+  m.incoming = s.lanes.map(() => []);
+  if (m.failed || m.turn === rules.standardRunTurns) return;
+  const add = (j) => m.incoming[j].push(feed(s, j));
+  s.lanes.forEach((a, j) => {
+    while (a.length < rules.refillFloor) add(j);
+  });
+  for (let n = 0; n < m.push; n++) {
+    const j = s.pointer;
+    add(j);
+    s.pointer = (j + 1) % rules.laneCount;
+    if (s.lanes[j].length === rules.criticalCount) break;
+  }
+}
+function copyState(s, lanes) {
+  return { ...s, lanes, queues: s.queues.map((q) => ({ ...q, colors: q.colors.slice() })) };
+}
+// Prediction and commit run the same pure transaction. No preview advances the PRNG.
+function resolve(s, path) {
+  if (!valid(s, path)) return null;
+  const { lanes, m } = split(s, path),
+    next = copyState(s, lanes);
+  next.turn = m.turn;
+  next.score += m.points;
+  next.waves += m.W;
+  next.energy = Math.min(
+    rules.energyCapacity,
+    s.energy + 1 + (m.R >= 2 ? 1 : 0) + (m.b && s.talent === talents[1] ? 2 : 0)
+  );
+  glaze(next, m);
+  const after = lanes.map((a) => a.slice());
+  next.end = m.failed ? 'full' : m.turn === rules.standardRunTurns ? 'complete' : null;
+  supply(next, m);
+  if (!next.end) {
+    m.shuffled = ensurePair(next);
+    next.choice = m.turn === rules.firstBlessingTurn ? 1 : m.turn === rules.secondBlessingTurn ? 2 : 0;
+  }
+  capture(s, next, path, m, after);
+  return { state: next, m, after };
+}
+function rescue(s, j) {
+  if (!playable(s) || s.energy !== rules.energyCapacity || !Number.isInteger(j) || !s.lanes[j]) return null;
+  const next = { ...s, energy: 0, rescues: s.rescues + 1, lanes: s.lanes.map((a) => a.slice()) };
+  const removed = next.lanes[j].splice(-rules.rescueClearCount);
+  const m = {
+    turn: s.turn,
+    partner: true,
+    j,
+    removed,
+    route: [j],
+    H: removed.length,
+    N: 0,
+    b: 0,
+    R: 0,
+    E: 0,
+    W: 0,
+    X: 0,
+    points: 0,
+    saved: s.lanes[j].length === rules.criticalCount,
+    events: [],
+    incoming: [[], [], [], []],
+  };
+  const after = next.lanes.map((a) => a.slice());
+  m.shuffled = ensurePair(next);
+  capture(s, next, [], m, after);
+  return { state: next, m, after };
+}
+function capture(s, next, path, m, after) {
+  const achievements = [
+    next.end === 'complete',
+    m.R >= 2,
+    m.R >= 3,
+    m.b === 2,
+    m.saved,
+    m.H + m.X >= 10,
+    next.score >= 5500,
+    next.rescues >= 3,
+  ];
+  achievements.forEach((yes, i) => {
+    if (yes) next.medals |= 1 << i;
+  });
+  const rank = Number(m.saved) * 75 + Number(m.b === 2) * 53 + m.R * 18 + m.W * 6 + m.H + m.X;
+  if (!s.highlight || rank > s.highlight.rank) {
+    const mini = (lanes) => lanes.map((a) => a.map((b) => b.color + (b.bridge ? 4 : 0)));
+    const { turn, H, X, W, R, b, saved, partner } = m;
+    next.highlight = {
+      rank,
+      turn,
+      H,
+      X,
+      W,
+      R,
+      b,
+      saved,
+      partner,
+      j: m.j,
+      before: mini(s.lanes),
+      after: mini(after),
+      path: path.map((p) => [p.j, p.k]),
+    };
+  }
+}
+function caption(h) {
+  const event = [
+    h.saved ? '11 颗告急，绝地翻盘' : null,
+    h.b === 2 ? '双桥连龙' : null,
+    h.R >= 2 ? '零一二三四'[h.R].replace('二', '双') + '串齐合' : h.W ? h.W + ' 波合缝' : null,
+  ].filter(Boolean);
+  return (
+    '第 ' +
+    h.turn +
+    ' 手 · ' +
+    [...event, h.partner ? '猪猪一口炫三颗' : '清掉 ' + (h.H + h.X) + ' 颗'].join(' · ')
+  );
+}
+// Score visible actions only. In a crisis every suggested extraction must save the lane.
+function best(s) {
+  let value = -Infinity,
+    move = null;
+  for (const path of paths(s)) {
+    const { m } = split(s, path);
+    if (m.failed) continue;
+    const relief = m.route.reduce(
+      (v, j) => v + Math.min(Math.max(0, s.lanes[j].length - 8), m.gaps[j].n) * 5,
+      0
+    );
+    const score = m.points + relief + m.W * 4 + m.R * 3;
+    if (score > value) {
+      value = score;
+      move = path;
+    }
+  }
+  return move;
+}
+
+// engine/storage
+
+
+const saveKey = 'piggy_skewers_v1';
+function digest(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+function save(store, data) {
+  const payload = JSON.stringify(data),
+    encoded = JSON.stringify({ v: 1, hash: digest(payload), payload });
+  let copies = 0;
+  for (const key of [saveKey, saveKey + '_backup']) {
+    try {
+      store.setItem(key, encoded);
+      copies++;
+    } catch {
+      /* Keep playing in private browsing. */
+    }
+  }
+  return copies;
+}
+const within = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max;
+function intact(s) {
+  if (
+    !within(s.seed, 0xffffffff) ||
+    !within(s.turn, 60) ||
+    !within(s.pointer, 3) ||
+    !within(s.energy, 12) ||
+    !within(s.score, 1e8) ||
+    !within(s.choice, 2) ||
+    !within(s.medals, 255) ||
+    ![null, 'full', 'complete'].includes(s.end) ||
+    ![null, ...recipes].includes(s.recipe) ||
+    ![null, ...talents].includes(s.talent) ||
+    s.lanes.length !== 4 ||
+    s.queues.length !== 4
+  )
+    return false;
+  const beads = s.lanes.flat();
+  return (
+    s.lanes.every((a) => Array.isArray(a) && a.length <= rules.laneCapacity && (s.end || a.length >= 5)) &&
+    beads.every((b) => within(b.color, 3) && within(b.id, s.nextId - 1) && typeof b.bridge === 'boolean') &&
+    new Set(beads.map((b) => b.id)).size === beads.length &&
+    beads.filter((b) => b.bridge).length <= 2 &&
+    s.queues.every(
+      (q) => within(q.state, 0xffffffff) && q.colors.length >= 10 && q.colors.every((c) => within(c, 3))
+    )
+  );
+}
+function loadGame(store) {
+  for (const key of [saveKey, saveKey + '_backup']) {
+    try {
+      const { v, hash, payload } = JSON.parse(store.getItem(key));
+      if (v !== 1 || hash !== digest(payload)) continue;
+      const data = JSON.parse(payload);
+      if (
+        within(data.medals, 255) &&
+        within(data.record, 1e8) &&
+        (!data.game || intact(data.game)) &&
+        (!data.other || intact(data.other))
+      )
+        return data;
+    } catch {
+      /* Try the independent copy. */
+    }
+  }
+  return { game: null, record: 0, medals: 0, muted: false };
+}
+function dedication(search) {
+  const params = new URLSearchParams(search);
+  function clean(key, n, fallback) {
+    const text = (params.get(key) || '')
+      .normalize('NFC')
+      .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}]/gu, '')
+      .replace(/[^\p{L}\p{N} ，。！？、·～…“”‘’!,.?\-]/gu, '')
+      .trim();
+    return [...text].slice(0, n).join('') || fallback;
+  }
+  return {
+    from: clean('from', 8, '猪猪'),
+    to: clean('to', 8, '兔兔'),
+    note: clean('note', 48, '今晚的第一串甜，留给最爱的你。'),
+  };
+}
+
+// audio/synth
+class Synth {
+  constructor(muted) {
+    this.muted = muted;
+  }
+  wake() {
+    if (this.muted || !window.AudioContext) return;
+    if (!this.ctx) {
+      const c = (this.ctx = new AudioContext());
+      this.bus = c.createGain();
+      this.bus.gain.value = 0.38;
+      this.bus.connect(c.destination);
+      const buf = (this.crack = c.createBuffer(1, Math.floor(c.sampleRate * 0.07), c.sampleRate));
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 5;
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+  toggle() {
+    this.muted = !this.muted;
+    if (this.bus) this.bus.gain.setTargetAtTime(this.muted ? 0 : 0.38, this.ctx.currentTime, 0.005);
+    if (!this.muted) {
+      this.wake();
+      this.select(1);
+    }
+    return this.muted;
+  }
+  tone(hz, duration, vol, delay = 0, end = hz, type = 'sine') {
+    const c = this.ctx;
+    if (!c || this.muted) return;
+    const t = c.currentTime + delay,
+      o = c.createOscillator(),
+      g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(hz, t);
+    o.frequency.exponentialRampToValueAtTime(end, t + duration * 0.64);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    o.connect(g).connect(this.bus);
+    o.start(t);
+    o.stop(t + duration + 0.01);
+  }
+  crisp(delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const n = this.ctx.createBufferSource(),
+      g = this.ctx.createGain();
+    n.buffer = this.crack;
+    g.gain.value = 0.23;
+    n.connect(g).connect(this.bus);
+    n.start(this.ctx.currentTime + delay);
+  }
+  select(n, back = false) {
+    const hz = [523.25, 587.33, 659.25, 783.99, 880][(n - 1) % 5] * 2 ** Math.min(3, Math.floor((n - 1) / 5));
+    this.tone(hz, 0.24, 0.32, 0, back ? hz * 0.78 : hz);
+    this.tone(hz * 2.01, 0.09, 0.09);
+  }
+  chord(delay) {
+    [523, 659, 784, 988, 1175].forEach((f, i) => this.tone(f, 0.8, 0.16, delay + i * 0.036));
+    this.tone(1568, 0.7, 0.12, delay);
+    this.tone(3160, 0.42, 0.04, delay);
+  }
+  play(m, warning) {
+    if (m.partner) {
+      for (let i = 0; i < 3; i++) {
+        this.tone(410 + i * 66, 0.17, 0.48, i * 0.117, 115, 'triangle');
+        this.crisp(i * 0.117 + 0.036);
+      }
+    } else {
+      this.crisp();
+      this.tone(1760, 0.24, 0.19);
+      this.tone(560, 0.16, 0.42, 0.02, 250);
+      for (let w = 1; w <= m.W; w++) {
+        const t = 0.095 + (w - 1) * 0.11,
+          f = 440 * 2 ** (w / 5);
+        this.tone(220, 0.2, 0.31, t, 410);
+        this.tone(f, 0.42, 0.26, t);
+        this.tone(f * 1.5, 0.35, 0.14, t + 0.02);
+        if (m.events.some((e) => e.wave === w && e.gold))
+          for (let i = 0; i < 5; i++)
+            this.tone(f * 2 ** (i / 4), 0.35, 0.11, t + 0.023 * i, f * 2 ** ((i + 1) / 4));
+      }
+    }
+    if (m.saved || m.R >= 2) this.chord(m.partner ? 0.3 : m.W * 0.11);
+    if (warning && !m.saved) for (const t of [0.22, 0.4]) this.tone(120, 0.23, 0.26, t, 80);
+  }
+}
+
+// view/art
+// All artwork is drawn in logical pixels. Paths are local to each little cutout.
+let c;
+function use(context) {
+  c = context;
+  c.lineJoin = c.lineCap = 'round';
+}
+const ink = '#673239',
+  cream = '#fff3cd',
+  gold = '#ffbd49',
+  rose = '#ec4258';
+const tau = Math.PI * 2;
+function group(x, y, s, fn, angle = 0, sy = s) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.scale(s, sy);
+  fn();
+  c.restore();
+}
+function fade(a, fn) {
+  c.save();
+  c.globalAlpha *= Math.min(1, Math.max(0, a));
+  fn();
+  c.restore();
+}
+function paint(f, stroke, w = 1, path) {
+  if (f) {
+    c.fillStyle = f;
+    path ? c.fill(path) : c.fill();
+  }
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = w;
+    path ? c.stroke(path) : c.stroke();
+  }
+}
+function path(d, f, stroke, w) {
+  paint(f, stroke, w, new Path2D(d));
+}
+function oval(x, y, a, b, f, stroke, w, angle = 0) {
+  c.beginPath();
+  c.ellipse(x, y, a, b, angle, 0, tau);
+  paint(f, stroke, w);
+}
+function dot(x, y, r, f, stroke, w) {
+  oval(x, y, r, r, f, stroke, w);
+}
+function rect(x, y, w, h, r, f, stroke, l) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  paint(f, stroke, l);
+}
+function grad(y, h, ...colors) {
+  const g = c.createLinearGradient(0, y, 0, y + h);
+  colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
+  return g;
+}
+function glow(x, y, r, col = '#ffd36788') {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, col.slice(0, 7) + '00');
+  dot(x, y, r, g);
+}
+function label(str, x, y, size, f = ink, weight = 800, max = 380, stroke, w = 0, align = 'center') {
+  c.font = weight + ' ' + size + 'px "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif';
+  c.textAlign = align;
+  c.textBaseline = 'middle';
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = w;
+    c.strokeText(str, x, y, max);
+  }
+  c.fillStyle = f;
+  c.fillText(str, x, y, max);
+}
+function spark(x, y, r, col = cream, angle = 0) {
+  group(x, y, r, () => path('M0 -1 Q.14 -.12 .8 0 Q.1 .13 0 1 Q-.12 .13 -.8 0 Q-.13 -.16 0 -1', col), angle);
+}
+function heart(x, y, r, f = rose, stroke, w = 0) {
+  group(x, y, r, () => path('M0 1 C-2 -.25 -.54 -1.56 0 -.57 C.58 -1.56 1.97 -.25 0 1Z', f, stroke, w / r));
+}
+function leaf(x, y, r, angle, f = '#78bb51') {
+  group(
+    x,
+    y,
+    r,
+    () => {
+      path('M0 0Q-1 -.62 0 -1.6Q.87 -.72 0 0Z', f, '#48623a', 0.12);
+      path('M0 -.19L-.06 -.98', null, '#ddf68c', 0.09);
+    },
+    angle
+  );
+}
+function berry(x, y, r, angle = 0) {
+  group(
+    x,
+    y,
+    r,
+    () => {
+      path(
+        'M0 1.1C-.6 .95 -1.45 -.39 -.63 -.8Q0 -1.16 .63 -.8C1.41 -.45 .63 .98 0 1.1Z',
+        grad(-0.8, 1.7, '#ff9690', '#f9424b', '#ba2237'),
+        ink,
+        0.12
+      );
+      for (const [x, y] of [
+        [-0.52, -0.29],
+        [0, -0.2],
+        [0.51, -0.29],
+        [-0.27, 0.25],
+        [0.29, 0.23],
+        [0, 0.68],
+      ])
+        oval(x, y, 0.065, 0.099, '#fff0a2');
+      path(
+        'M0 -.78Q-.71 -1.33 -.92 -.61L-.37 -.69L-.24 -.4L.07 -.69L.49 -.44L.45 -.73L.94 -.68Q.56 -1.26 0 -.78Z',
+        '#91c94e',
+        '#466438',
+        0.1
+      );
+    },
+    angle
+  );
+}
+function crown(x, y, r) {
+  group(x, y, r, () => {
+    path(
+      'M-1 -.55L-.47 -.12L0 -.84L.48 -.12L1 -.55L.75 .4Q0 .21 -.75 .4Z',
+      grad(-0.84, 1.24, '#fff9a0', '#ffce34', '#ef7d16'),
+      '#994719',
+      0.12
+    );
+    for (const [x, y] of [
+      [-1, -0.55],
+      [0, -0.84],
+      [1, -0.55],
+    ])
+      dot(x, y, 0.15, cream, '#b56823', 0.07);
+    heart(0, 0, 0.23, rose);
+  });
+}
+function cheek(x, y, r) {
+  oval(x, y, r, r * 0.6, '#ff797888');
+  for (let i = -1; i <= 1; i++) oval(x + i * r * 0.4, y, r * 0.068, r * 0.23, '#e9555f99', null, 0, 0.4);
+}
+function eye(x, y, r, joy = false) {
+  if (joy) {
+    group(x, y, r, () => path('M-1.1 .38Q0 -1.36 1.1 .38', null, '#522737', 0.59));
+    return;
+  }
+  oval(x, y, r * 0.79, r * 1.1, '#552934');
+  dot(x - r * 0.19, y - r * 0.42, r * 0.28, '#fffdf2');
+}
+function nose(x, y, r) {
+  oval(x, y, r, r * 0.7, grad(y - r, r * 2, '#ffdfba', '#ff8f91'), '#a54348', r * 0.143);
+  for (const d of [-1, 1]) oval(x + d * r * 0.35, y + 0.03 * r, r * 0.133, r * 0.245, '#983941');
+  oval(x - r * 0.23, y - r * 0.45, r * 0.28, r * 0.09, '#fff2d5');
+}
+const candy = [
+  ['#ffacaa', '#ff6374', '#ed3454', '#89233c', '#ffb6a0'],
+  ['#fff599', '#ffcc39', '#f58a18', '#a74e19', '#ffdb88'],
+  ['#e6ffac', '#a6df59', '#59ab49', '#376243', '#cff086'],
+  ['#cbebff', '#80bcff', '#6874ed', '#39478e', '#b4cfff'],
+];
+
+function sweetFace(color, joy, worry) {
+  const [light, middle, deep, line, tint] = candy[color];
+  for (const d of [-1, 1]) {
+    group(
+      14 * d,
+      -12,
+      1,
+      () => {
+        path('M-6 -2Q-2 -10 4 -7Q9 -4 5 6L-4 5Z', middle, line, 1.55);
+        oval(1, -1, 3.7, 4.3, '#ff948a', null, 0, -0.6);
+      },
+      worry,
+      d
+    );
+  }
+  const shell = 'M-21 2 C-21 -11 -14 -18 0 -18 C14 -18 21 -10 21 2 C22 14 12 20 0 20 C-12 20 -22 14 -21 2Z';
+  path(shell, grad(-17, 37, light, middle, middle, deep), line, 1.8);
+  path('M-19 4Q-18 17 0 17Q18 17 19 4Q14 11 0 11Q-13 11 -19 4', deep + '55');
+  path('M-17 -5Q-13 -15 0 -15Q13 -15 17 -5Q1 -11 -17 -5', '#ffffff44');
+  oval(-12, -8, 4.1, 1.9, '#fffce6', null, 0, -0.52);
+  dot(-16, -3.8, 1.3, '#ffffff');
+  oval(15, 10, 2.6, 1.1, tint, null, 0, -0.7);
+  for (const d of [-1, 1]) {
+    eye(9 * d, 1.4, joy ? 2.8 : 2.55, joy);
+    cheek(d * 13, 6, joy ? 5 : 3.5);
+  }
+  nose(0, 6.2, 6.6);
+  if (joy) path('M-2 12 Q0 15 2 12', null, line, 1.35);
+  if (color === 0) {
+    for (const [x, y] of [
+      [-6, -6],
+      [1, -8],
+      [8, -5],
+      [16, -2],
+    ])
+      oval(x, y, 0.78, 1.35, '#ffefd1', null, 0, -0.3);
+    path(
+      'M-1 -17Q-8 -23 -12 -14L-5 -15L-6 -11L0 -14L5 -11L5 -15L12 -13Q9 -21 2 -17L3 -21L-1 -22Z',
+      '#83ca55',
+      '#416831',
+      1.4
+    );
+    path('M-7 -16L-1 -17L2 -15', null, '#d6eb76', 1);
+  } else if (color === 1) {
+    leaf(0, -15, 7, 1.03);
+    leaf(0, -15, 5.6, -1.05, '#abd953');
+    path('M1 -15Q-3 -17 -2 -22', null, '#784024', 1.7);
+    spark(12, -6, 3.4, '#fffed9');
+  } else if (color === 2) {
+    leaf(4, -15, 6, 1.18);
+    path(
+      'M-10 -13Q-12 -17 -6 -18Q-7 -21 -3 -21Q2 -21 1 -25Q7 -24 6 -19Q12 -15 7 -12Q0 -10 -10 -13Z',
+      grad(-24, 13, '#fffdf9', '#fff4c8'),
+      '#93703c',
+      1.35
+    );
+    path('M-6 -17Q-1 -15 5 -19 M-2 -20Q2 -19 3 -21', null, '#e6ae6a', 1.1);
+    oval(9, -14, 3, 2.4, '#ae5055', '#612d39', 1);
+  } else {
+    for (const d of [-1, 1]) {
+      dot(d * 16, -12, 5.1, grad(-17, 10, '#99a2ff', '#4d50b9'), '#423f88', 1.3);
+      dot(d * 16 - 1, -14, 1.3, '#f9ffff');
+    }
+    spark(5, -9, 5, '#fffff0');
+    spark(10, -5, 2.6);
+  }
+  if (worry) path('M16 -6Q23 1 19 4Q11 6 16 -6Z', '#acf4ff', '#497293', 1.2);
+}
+const sprites = new Map();
+function cachedFace(color, joy, worry) {
+  const key = color + ':' + joy + ':' + worry;
+  if (!sprites.has(key)) {
+    const img = document.createElement('canvas'),
+      old = c;
+    img.width = img.height = 224;
+    use(img.getContext('2d'));
+    c.scale(4, 4);
+    c.translate(28, 28);
+    sweetFace(color, joy, worry);
+    use(old);
+    sprites.set(key, img);
+  }
+  c.drawImage(sprites.get(key), -28, -28, 56, 56);
+}
+const rainbow = ['#ff5366', '#ff9740', '#ffea61', '#82ed89', '#66e6ff', '#7599ff', '#e995ff'];
+function sweet(x, y, size, b, t = 0, joy = false, wing = false, worry = false, angle = 0) {
+  group(
+    x,
+    y,
+    size,
+    () => {
+      oval(0, 3, 22, 20, '#310f3955');
+      if (b.bridge) {
+        glow(0, 0, 39, '#ffec73dd');
+        if (wing)
+          for (const d of [-1, 1])
+            group(
+              d * 17,
+              -2,
+              d,
+              () => {
+                path(
+                  'M0 -2 Q8 -6 15 -15 Q20 -5 12 -2 Q18 -3 15 3 Q12 7 8 6 Q12 12 0 10Z',
+                  grad(-14, 23, '#fffdd1', '#ffe376', '#e98611'),
+                  '#a05813',
+                  1.5
+                );
+                path('M2 1L11 -6M4 5L10 3', null, cream, 1.6);
+              },
+              d * 0.19 * Math.sin(t / 100),
+              1
+            );
+        dot(0, 0, 23, '#fffacd');
+        rainbow.forEach((col, i) => {
+          const a = t / 480 + (i * tau) / 7;
+          c.beginPath();
+          c.arc(0, 0, 23, a, a + tau / 7 + 0.07);
+          paint(null, col, 3.4);
+        });
+      }
+      cachedFace(b.color, joy, worry ? Math.round(Math.sin(t / 100) * 3) / 16 : 0);
+      if (b.bridge) {
+        crown(0, -20, 10);
+        spark(Math.sin(t / 310) * 23, Math.cos(t / 310) * 22, 5, 'white');
+      }
+    },
+    angle
+  );
+}
+function fork(x, y, s, angle) {
+  group(
+    x,
+    y,
+    s,
+    () => {
+      path('M-6 -23L-6 -14Q-6 -7 0 -7Q6 -7 6 -14L6 -23M0 -23V14', null, '#924522', 5);
+      path('M-6 -23L-6 -14Q-6 -7 0 -7Q6 -7 6 -14L6 -23M0 -23V14', null, '#ffd354', 3);
+      path('M-6 -21V-15M0 -10V10', null, '#fff9b0', 1);
+      dot(0, 15, 3, '#ffcb37', ink, 1);
+    },
+    angle
+  );
+}
+function pig(x, y, s, joy = false, tilt = 0, eating = false) {
+  group(
+    x,
+    y,
+    s,
+    () => {
+      const skin = grad(-47, 45, '#fff2dd', '#ffb7ac', '#ff9095');
+      oval(0, 36, 39, 34, '#ffa49d', ink, 3);
+      for (const d of [-1, 1])
+        group(
+          d * 34,
+          -29,
+          d,
+          () => {
+            path('M-19 -4Q-5 -28 10 -17C21 -3 15 13 9 17Z', skin, ink, 3);
+            oval(4, -3, 7, 11, '#ed6d76', null, 0, -0.4);
+          },
+          0,
+          1
+        );
+      path('M-36 18Q4 26 37 17L39 35Q0 51 -38 35Z', '#bb2846', ink, 2);
+      group(
+        -22,
+        33,
+        1,
+        () => {
+          rect(-9, 0, 21, 35, 5, rose, ink, 2);
+          for (let i = -6; i <= 10; i += 4) rect(i, 32, 2, 8, 1, '#b32b46');
+          path('M-8 24H11M-8 28H11', null, '#ffcb9d', 2);
+        },
+        0.2
+      );
+      rect(-42, 20, 84, 21, 10, grad(20, 22, '#ff7964', '#f43b50', '#bd2446'), ink, 2.5);
+      for (let i = -34; i < 38; i += 7) path('M' + i + ' 25l-4 10', null, '#cc2c4188', 2);
+      heart(0, 31, 8, cream);
+      path(
+        'M-48 -3C-49 -32 -32 -44 0 -44C32 -44 49 -29 48 -3C55 36 -54 34 -48 -3Z',
+        grad(-44, 68, '#ffe5d3', '#ffb5ac', '#ff9896'),
+        ink,
+        3
+      );
+      for (const d of [-1, 1]) {
+        cheek(d * 31, 3, 10);
+        eye(21 * d, -6, 5.3, joy);
+        path('M' + 19 * d + ' -18q4 -3 7 0', null, '#a7554b', 2);
+      }
+      oval(-17, -32, 9, 3, '#fff4e3', null, 0, -0.25);
+      if (eating) oval(0, 12, 13, 10, '#813744', ink, 2);
+      else path('M-5 13Q0 19 5 13', null, ink, 2);
+      nose(0, 1, 14);
+      if (eating)
+        for (const [x, y] of [
+          [-13, 14],
+          [16, 10],
+          [20, 15],
+          [-19, 11],
+        ])
+          dot(x, y, 3, cream);
+      for (const d of [-1, 1]) oval(34 * d, 45, 11, 9, '#ffb5aa', ink, 2.6, d * 0.5);
+    },
+    tilt
+  );
+}
+function bunny(x, y, s, joy = false, tilt = 0, clap = 0) {
+  group(
+    x,
+    y,
+    s,
+    () => {
+      const fur = grad(-41, 77, '#fffefa', '#fff8e9', '#ffdeba');
+      for (const d of [-1, 1])
+        group(
+          22 * d,
+          -28,
+          1,
+          () => {
+            oval(0, -27, 14, 37, fur, ink, 3);
+            oval(0, -30, 7.8, 25, '#ffb0aa');
+            oval(-2, -39, 2.6, 9, '#ffcfc4');
+          },
+          d * (0.19 + clap * 0.09)
+        );
+      oval(0, 40, 39, 32, '#fff2da', ink, 3);
+      path('M-21 26Q0 39 21 26L31 64H-31Z', grad(24, 44, '#ff9784', '#f55860'), ink, 2.8);
+      path('M-23 28Q0 45 23 28', null, cream, 5);
+      berry(0, 50, 8);
+      path('M-45 -10 C-39 -53 39 -53 45 -10 C64 40 -64 40 -45 -10Z', fur, ink, 3);
+      for (const d of [-1, 1]) {
+        cheek(31 * d, 7, 9);
+        eye(19 * d, -2, 5.2, joy);
+        if (!joy) path('M' + 21 * d + ' -4l' + 4 * d + ' -3', null, ink, 2.1);
+        oval(d * (32 - 8 * clap), 43 - 16 * clap, 10, 12, '#fff4dc', ink, 2.5, d * 0.65);
+      }
+      if (joy) path('M-5 9Q0 23 5 9L0 7Z', '#f5646b', ink, 1.7);
+      path('M-9 7Q-5 12 0 6Q5 12 9 7', null, ink, 2);
+      oval(0, 4, 3.7, 2.6, '#8f4946');
+      group(
+        21,
+        -37,
+        0.95,
+        () => {
+          for (const d of [-1, 1])
+            group(
+              0,
+              0,
+              d,
+              () => {
+                path(
+                  'M2 -3Q30 -32 26 -3Q33 22 3 5Z',
+                  grad(-14, 29, '#ff9491', '#ff4356', '#cb2640'),
+                  ink,
+                  2.6
+                );
+                dot(19, -6, 2.2, cream);
+                dot(16, 5, 1.7, cream);
+                path('M6 0L13 -2', null, '#bd2843', 2.5);
+              },
+              0,
+              1
+            );
+          berry(0, 0, 12);
+        },
+        0.26
+      );
+    },
+    tilt
+  );
+}
+
+// view/stall
+
+function wood(x, y, w, h, r = 10) {
+  rect(x, y + 4, w, h, r, '#50243a', '#472239', 2);
+  rect(x, y, w, h, r, grad(y, h, '#ffce81', '#ed9251', '#b65a37'), '#74363a', 2);
+  rect(x + 3, y + 2, w - 6, h * 0.25, r * 0.55, '#ffe29a77');
+  for (let i = 1; i < 5; i++) {
+    const a = x + 8 + ((i * 83) % (w - 12)) * 0.61,
+      b = y + (h * i) / 5;
+    path('M' + a + ' ' + b + 'q' + w * 0.17 + ' -3 ' + w * 0.29 + ' 0', null, '#9f452f66', 1.35);
+  }
+}
+function cloud(x, y, size, col) {
+  group(x, y, size, () =>
+    path('M-95 0Q-90 -16 -61 -11Q-47 -27 -27 -18C-14 -51 39 -40 41 -15Q76 -22 91 0Q0 6 -95 0', col)
+  );
+}
+function lantern(x, y, size, t, angle = 0) {
+  group(
+    x,
+    y,
+    size,
+    () => {
+      path('M0 0V-100', null, '#6e3441', 2.3);
+      glow(0, 0, 64, '#ff9936a8');
+      glow(0, 0, 39, '#ffcf65cc');
+      path('M0 18V43M-2 34V44M2 34V44', null, '#ffab38', 2.4);
+      dot(0, 30, 3.5, '#fe5550');
+      oval(
+        0,
+        0,
+        17,
+        22,
+        grad(-22, 44, '#ff6845', '#ffbe45', '#ffed86', '#ffa12a', '#f55228'),
+        '#9c422b',
+        1.7
+      );
+      for (const i of [-1, 1]) oval(0, 0, i === 1 ? 7 : 13.5, 21, null, '#ec672680', 1);
+      for (const i of [-1, 1]) rect(-9, i * 21 - 3, 18, 6, 2, '#7c3840', '#ffbf54', 1);
+      heart(0, 0, 7, '#ef493c');
+      oval(-10, -8, 2, 5, '#fffabd', null, 0, 0.4);
+    },
+    angle + 0.065 * Math.sin(t / 800 + x)
+  );
+}
+function roof() {
+  rect(-5, -5, 400, 43, 4, '#723448');
+  for (let i = -1; i <= 9; i++) {
+    const center = i * 46 + 11,
+      shift = (195 - center) * 0.046,
+      red = i % 2;
+    group(center, 0, 1, () => {
+      path(
+        'M' + (-23 + shift) + ' -8h46L23 34C22 60 -22 60 -23 34Z',
+        red ? grad(-6, 60, '#ffae82', '#ff6666', '#d5344e') : grad(0, 57, '#fff7ce', '#ffdea0', '#ffb069'),
+        '#8a3744',
+        2.2
+      );
+      path('M-20 34Q0 56 20 34', null, red ? '#ffb875' : '#fff1ba', 3);
+      path('M-20 30L20 30', null, '#fff3cb88', 2);
+      oval(-13, 13, 3, 13, '#ffffff30', null, 0, shift * 0.024);
+    });
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = i * 46 + 34;
+    glow(x, 41, 19);
+    dot(x, 41, 4.9, '#fff7a4', '#d97635', 1);
+  }
+}
+function sky(board) {
+  rect(-3, -3, 396, 850, 0, grad(0, 844, '#242346', '#46376a', '#955375', '#ed8969', '#532a46'));
+  if (!board) {
+    glow(87, 112, 80, '#ffde8a55');
+    dot(87, 112, 31, '#fff2a5');
+    dot(98, 101, 28, '#403363');
+  }
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 149) % 389,
+      y = 55 + ((i * 79) % 566);
+    if (i % 4) dot(x, y, 1 + (i % 3) * 0.4, '#fff7ce88');
+    else spark(x, y, 3 + (i % 4), '#fff0b2');
+  }
+  for (const [x, y, s] of [
+    [50, 159, 0.8],
+    [335, 135, 0.59],
+    [120, 320, 1.6],
+    [289, 383, 1.2],
+    [45, 428, 1.9],
+  ])
+    cloud(x, y, s, '#ffc2a326');
+  for (const side of [1, -1])
+    group(
+      side === 1 ? 0 : 390,
+      0,
+      side,
+      () => {
+        for (let i = 0; i < 3; i++)
+          group(16 + 68 * i, board ? 545 + i * 34 : 365 + i * 43, 1, () => {
+            rect(-43, 0, 96, 191, 0, '#693956');
+            path('M-62 8Q-17 -8 0 -34Q18 -10 60 8Z', '#4e3151', '#ad5260', 3);
+            rect(-59, 6, 118, 9, 4, '#9b4b5c');
+            for (let k = -1; k <= 1; k++) {
+              rect(k * 28 - 9, 26, 18, 32, 3, '#ffa66599');
+              rect(k * 28, 26, 1.8, 32, 0, '#a54848');
+            }
+          });
+        path('M-5 235Q72 334 202 274', null, '#6a354e', 2);
+        for (let i = 0; i <= 7; i++) {
+          const x = i * 25,
+            y = 241 + 1.05 * x - 0.0045 * x * x;
+          glow(x, y, 16, '#ffac4788');
+          dot(x, y, 3.5, '#ffeb93');
+        }
+      },
+      0,
+      1
+    );
+  for (let i = 0; i < 75; i++) {
+    const x = (i * 187) % 390,
+      y = 333 + ((i * 111) % 485);
+    glow(x, y, 8 + (i % 5) * 6, '#ffbb4c66');
+    dot(x, y, 1 + (i % 4), '#ffde8177');
+  }
+  if (board) {
+    rect(39, 63, 312, 679, 42, grad(71, 665, '#492742f2', '#532e50ed', '#743e55eb'), '#5f2c3b', 4);
+    rect(48, 69, 294, 663, 34, null, '#ffcd754d', 1.5);
+    for (const x of [39, 351]) {
+      wood(x - 6, 84, 12, 636, 5);
+      for (const y of [125, 662, 672]) rect(x - 9, y, 18, 8, 3, '#ffbc4c', '#934321', 1.6);
+    }
+  } else {
+    rect(-5, 532, 400, 320, 0, grad(532, 315, '#a45449', '#682e44', '#3c243f'));
+    for (let i = 0; i < 5; i++) {
+      rect(-5, 541 + i * 70, 400, 2, 0, '#471e3c55');
+      rect(-5, 543 + i * 70, 400, 1.4, 0, '#ffcc8444');
+    }
+    roof();
+  }
+}
+const scenes = {};
+function night(board, t) {
+  const key = String(board);
+  if (!scenes[key]) {
+    const old = c,
+      img = document.createElement('canvas');
+    img.width = 1170;
+    img.height = 2532;
+    use(img.getContext('2d'));
+    c.scale(3, 3);
+    sky(board);
+    use(old);
+    scenes[key] = img;
+  }
+  c.drawImage(scenes[key], 0, 0, 390, 844);
+  if (board) {
+    lantern(21, 173, 0.79, t);
+    lantern(369, 173, 0.79, t);
+    lantern(21, 500, 0.52, t);
+    lantern(369, 500, 0.52, t);
+  } else {
+    lantern(39, 107, 1.27, t, -0.06);
+    lantern(351, 107, 1.27, t, 0.07);
+    lantern(14, 292, 0.62, t);
+    lantern(375, 292, 0.62, t);
+  }
+  for (let i = 0; i < 19; i++) {
+    const x = (i * 53) % 390,
+      y = 136 + ((i * 77) % 565);
+    if (!board || x < 58 || x > 332)
+      spark(x, y + 4 * Math.sin(t / 1000 + i), 3.9 + 2.6 * Math.sin(t / 440 + i), '#fff5b0');
+  }
+}
+function title(y) {
+  const chars = [...'猪猪串串贴'];
+  const draw = (i, stage) => {
+    const d = i - 2;
+    group(
+      195 + d * 63,
+      y + d * d * 3.2,
+      1,
+      () => {
+        const f =
+          i === 2 || i === 3
+            ? grad(-29, 60, '#fffabb', '#ffd34d', '#ff9829')
+            : grad(-28, 55, '#fffefa', '#fff8d9', '#ffdb8d');
+        if (stage === 0) label(chars[i], 0, 6, 60, '#682335', 1000, 61, '#602340', 17);
+        if (stage === 1) label(chars[i], 0, 0, 60, cream, 1000, 61, '#fff3bf', 14);
+        if (stage === 2) {
+          label(chars[i], 0, 2, 60, '#822c38', 1000, 61, '#a73639', 9);
+          label(chars[i], 0, 0, 60, f, 1000, 61, f, 2);
+        }
+      },
+      d * 0.093
+    );
+  };
+  for (let stage = 0; stage <= 2; stage++) chars.forEach((_, i) => draw(i, stage));
+  spark(37, y - 13, 10, '#fffbc9');
+  spark(351, y + 33, 9, '#fffbc9');
+  group(195, y + 64, 1, () => {
+    for (const d of [-1, 1])
+      group(
+        0,
+        0,
+        d,
+        () => {
+          path('M85 -7L133 -2L122 10L131 24L83 17Z', '#d83b4c', ink, 2);
+        },
+        0,
+        1
+      );
+    rect(-106, -15, 212, 37, 12, '#b82341', ink, 2.5);
+    rect(-106, -19, 212, 36, 11, grad(-19, 36, '#ff8264', '#ed3f4d'), '#ffce78', 2);
+    for (const d of [-1, 1]) heart(d * 86, -1, 6, '#ffd780');
+    label('兔兔夜市蜜糖摊', 0, 0, 20, '#fffade', 900, 154);
+  });
+}
+function welcome(t) {
+  const beat = Math.sin(t / 460);
+  glow(193, 380, 181, '#ffb64f9c');
+  oval(193, 508, 193, 42, '#612d39');
+  wood(-9, 480, 408, 52, 9);
+  for (let i = 0; i < 9; i++) {
+    const x = i * 47 + 7;
+    oval(x, 515, 23, 21, i % 2 ? '#fa5661' : '#ffdf9c', ink, 1.8);
+    dot(x + 23, 523, 3.8, '#fff2a7');
+  }
+  wood(-7, 483, 404, 28, 8);
+  group(
+    193,
+    398,
+    1,
+    () => {
+      path('M0 91 L0 -87', null, '#703c32', 10);
+      path('M0 91 L0 -87', null, '#ffce72', 6);
+      [3, 2, 1, 0].forEach((color, i) =>
+        sweet(0, 53 - 47 * i, 1.21, { color }, t, i === 3, false, false, i % 2 ? 0.12 : -0.08)
+      );
+      heart(0, -123, 13, '#ff6474', '#fff3bd', 2);
+    },
+    -0.11 + beat * 0.025
+  );
+  pig(98, 417 + 2 * beat, 1.36, true, -0.12);
+  fork(36, 453, 1.12, -0.43);
+  oval(44, 470, 10, 9, '#ffb4a5', ink, 2.6);
+  bunny(289, 404 - 2 * beat, 1.35, true, 0.1, 0.48 + beat * 0.29);
+  for (const [x, y, a] of [
+    [24, 475, -0.35],
+    [47, 482, 0.1],
+    [345, 481, -0.1],
+    [367, 471, 0.4],
+  ])
+    berry(x, y, 14, a);
+  for (const [x, y] of [
+    [50, 323],
+    [145, 304],
+    [227, 278],
+    [343, 330],
+    [226, 452],
+    [72, 489],
+  ])
+    spark(x, y, 9 + beat * 2, '#fff4a9');
+  for (const [x, y, r] of [
+    [91, 314, 11],
+    [127, 290, 6],
+    [349, 280, 8],
+  ]) {
+    heart(x, y + beat * 3, r, '#ff6476', '#ffd797', 1.8);
+    oval(x - r * 0.42, y + beat * 3 - r * 0.41, r * 0.19, r * 0.11, 'white', null, 0, -0.4);
+  }
+}
+function button(x, y, w, h, text, primary = false, icon = '', size = 21) {
+  const r = h * 0.5;
+  rect(x - w / 2, y - r + 6, w, h, r, '#491e38aa');
+  rect(x - w / 2, y - r + 4, w, h, r, primary ? '#b42940' : '#c16a39', '#68293a', 2);
+  rect(
+    x - w / 2,
+    y - r,
+    w,
+    h,
+    r,
+    primary ? grad(y - r, h, '#ff8873', '#fc495a', '#e52e4d') : grad(y - r, h, '#fffce4', '#ffd890'),
+    '#ffebac',
+    2.5
+  );
+  rect(x - w / 2 + 4, y - r + 4, w - 8, h - 8, r - 4, null, primary ? '#ffc597aa' : '#eba24d', 1.5);
+  const f = primary ? '#fff9d9' : '#843e30';
+  if (icon)
+    group(x - w * 0.316, y, 1, () => {
+      if (icon === 'play') path('M-6 -9Q-6 -14 -1 -11L11 -3Q15 0 11 4L-1 12Q-6 15 -6 9Z', f);
+      if (icon === 'calendar') {
+        rect(-11, -10, 22, 21, 4, cream, ink, 2);
+        rect(-11, -10, 22, 7, 3, rose, ink, 1.5);
+        for (const x of [-6, 6]) rect(x - 1.5, -13, 3, 6, 1.5, ink);
+        heart(0, 3, 5, rose);
+      }
+      if (icon === 'copy') {
+        rect(-10, -10, 14, 17, 2, null, f, 2);
+        rect(-5, -5, 14, 17, 2, cream, f, 2);
+      }
+    });
+  if (primary) label(text, x + (icon ? 12 : 0), y + 3, size, '#bd3040', 900, w * 0.67);
+  label(text, x + (icon ? 12 : 0), y + 0.5, size, f, 900, w * 0.67);
+}
+function roundIcon(x, y, type) {
+  group(x, y, 1, () => {
+    dot(0, 2, 18, '#59263c');
+    dot(0, 0, 17.5, '#743749', '#ffdc8a', 1.8);
+    if (type === 'home') path('M-10 -1L0 -10L10 -1H7V8H2V2H-2V8H-7V-1Z', cream);
+    else if (type === 'close') path('M-6 -6L6 6M6 -6L-6 6', null, cream, 3);
+    else {
+      path('M-11 -4H-7L-1 -9V9L-7 4H-11Z', cream);
+      path(type === 'mute' ? 'M3 -4L10 4M3 4L10 -4' : 'M3 -4Q7 0 3 4M7 -7Q14 0 7 7', null, cream, 2.3);
+    }
+  });
+}
+function cover(context) {
+  use(context);
+  c.scale(960 / 430, 960 / 430);
+  c.translate(20, -80);
+  rect(-20, 80, 430, 430, 0, grad(80, 430, '#2b244b', '#713f68', '#e8805d'));
+  cloud(80, 290, 2, '#ffcd9c33');
+  glow(190, 267, 229);
+  for (let i = 0; i < 65; i++) spark(((i * 79) % 430) - 20, 87 + ((i * 97) % 415), 2 + (i % 6), '#fff5b4');
+  lantern(12, 188, 1.25, 0);
+  lantern(378, 188, 1.25, 0);
+  group(0, 80, 1, roof);
+  title(164);
+  welcome(0);
+}
+
+// view/pages
+
+
+
+
+
+const prizes = [
+  '夜市小灯',
+  '双响樱桃',
+  '三色甜筒',
+  '彩虹之约',
+  '翻盘王冠',
+  '满糖星星',
+  '金蜜糖罐',
+  '围巾猪猪',
+];
+const unlock = [
+  '串满 60 手',
+  '双串共振',
+  '三串共振',
+  '连穿双桥',
+  '11 颗脱险',
+  '一手 10 颗',
+  '单局 5500 分',
+  '一局炫串 3 次',
+];
+function prize(i, x, y, s, lit) {
+  group(x, y, s, () => {
+    if (!lit) {
+      dot(0, 1, 21, '#52233f55', '#f3ae7455', 1.5);
+      path('M-6 0V-5C-6 -14 6 -14 6 -5V0', null, '#d7916a', 3);
+      rect(-10, -1, 20, 14, 4, '#e5a776');
+      dot(0, 5, 2, ink);
+      rect(-1, 5, 2, 5, 1, ink);
+      return;
+    }
+    glow(0, 0, 37, '#ffc946a8');
+    switch (i) {
+      case 0:
+        oval(0, -1, 17, 19, grad(-20, 38, '#ff5d3e', '#ffe870', '#ef4d2e'), ink, 2);
+        for (const d of [-1, 1]) rect(-9, 17 * d - 3, 18, 6, 2, ink);
+        heart(0, -1, 8);
+        rect(-2, 19, 4, 8, 2, gold);
+        break;
+      case 1:
+        path('M-11 8Q-3 -13 8 -16L12 7', null, '#cec85b', 3);
+        leaf(6, -14, 8, -1.25);
+        for (const d of [-1, 1]) berry(d * 11, 8, 12, d * 0.3);
+        break;
+      case 2:
+        path('M-16 1H16L0 26Z', '#ffb757', ink, 2);
+        for (const [x, y, j] of [
+          [-10, 0, 0],
+          [10, 0, 2],
+          [0, -13, 3],
+        ])
+          sweet(x, y, 0.5, { color: j });
+        break;
+      case 3:
+        sweet(0, 1, 0.96, { color: 3, bridge: true }, 0, true, true);
+        break;
+      case 4:
+        crown(0, 0, 23);
+        spark(0, 20, 6);
+        break;
+      case 5:
+        path(
+          'M0 -25L8 -9L25 -7L13 6L15 22L0 14L-15 22L-13 5L-24 -7L-8 -10Z',
+          grad(-24, 44, '#fff8a9', '#ffd343', '#ff8b13'),
+          ink,
+          2
+        );
+        heart(0, 1, 7);
+        break;
+      case 6:
+        rect(-17, -12, 34, 34, 10, grad(-13, 35, '#fff593', '#ffad1c', '#df6728'), ink, 2);
+        rect(-19, -19, 38, 10, 4, '#ff7f71', ink, 2);
+        heart(0, 5, 10, cream);
+        break;
+      case 7:
+        pig(0, -5, 0.428, true);
+        break;
+    }
+    spark(18, -19, 6);
+  });
+}
+function home(ui, t) {
+  const { data, secret, names } = ui;
+  night(false, t);
+  title(165);
+  welcome(t);
+  roundIcon(360, 35, data.muted ? 'mute' : 'sound');
+  const normal = data.game?.daily ? data.other : data.game;
+  const active = normal && !normal.end;
+  button(195, 588, 276, 66, active ? '接着串' : '开始串串', true, 'play', 28);
+  button(195, 668, 222, 49, '今日共串', false, 'calendar');
+  wood(23, 724, 344, 86, 18);
+  rect(32, 734, 326, 66, 13, '#723c3c', '#ffca7f', 2);
+  const count = prizes.filter((_, i) => data.medals & (1 << i)).length;
+  label('夜市记忆小橱窗', 162, 752, 17, cream);
+  label(count + ' / 8', 258, 752, 15, '#ffcf68');
+  for (let i = 0; i < 8; i++) prize(i, 63 + i * 34.7, 781, 0.565, data.medals & (1 << i));
+  path('M330 762l7 7 -7 7', null, cream, 3);
+  for (const x of [28, 362]) spark(x, 725, 10);
+  if (data.record) label('最高分  ' + data.record, 195, 829, 13, cream);
+  if (ui.taps && !secret) for (let i = 0; i < ui.taps; i++) heart(245 + 20 * i, 300, 7, rose, cream, 1);
+  if (secret) {
+    rect(0, 0, 390, 844, 0, '#301630aa');
+    glow(198, 389, 194, '#ffcc6077');
+    pig(113, 428, 1.54, true, -0.12);
+    bunny(282, 405, 1.32, true, 0.08, 1);
+    group(
+      191,
+      372,
+      1,
+      () => {
+        rect(-4, -120, 8, 222, 4, '#ffdd87', ink, 2);
+        for (let i = 0; i < 3; i++) {
+          heart(0, 30 - i * 65, 42, grad(-5 - i * 65, 72, '#ffb49b', '#ff465b', '#d0224a'), cream, 3);
+          berry(-3, 28 - i * 65, 21);
+        }
+      },
+      0.22 * Math.sin(t / 610)
+    );
+    rect(25, 487, 340, 174, 25, '#fff5d8', '#fcad61', 4);
+    label(names.from + '  送给  ' + names.to, 195, 522, 22, '#d83853', 900, 294);
+    const letters = [...names.note];
+    for (let i = 0; i < 3; i++)
+      label(letters.slice(i * 16, i * 16 + 16).join(''), 195, 562 + i * 30, 17, ink, 700, 298);
+    roundIcon(339, 491, 'close');
+  }
+}
+function shelf(ui, t) {
+  night(false, t);
+  roundIcon(354, 75, 'close');
+  label('夜市记忆小橱窗', 195, 179, 34, cream, 900, 315, ink, 7);
+  label(ui.names.from + '  和  ' + ui.names.to + '  的甜蜜收藏', 195, 221, 17, '#ffdea0', 700, 308);
+  wood(17, 257, 356, 376, 25);
+  rect(27, 269, 336, 349, 18, grad(270, 348, '#663042', '#8c4242'), '#ffbd79', 2);
+  for (let i = 0; i < 8; i++) {
+    const x = 72 + (i % 4) * 82,
+      y = 335 + Math.floor(i / 4) * 170,
+      lit = ui.data.medals & (1 << i);
+    rect(x - 37, y - 52, 74, 135, 14, '#3d183b55', '#f3be7944', 1.4);
+    path('M' + x + ' ' + (y - 50) + 'v23', null, '#ffc983', 2);
+    dot(x, y - 47, 4, gold);
+    prize(i, x, y - 3 + 2 * Math.sin(i + t / 500), 1.15, lit);
+    label(prizes[i], x, y + 43, 15, lit ? cream : '#e8b48d', 800, 70);
+    label(unlock[i], x, y + 65, 11, lit ? '#ffde87' : '#ecc09e', 600, 70);
+  }
+  wood(19, 423, 352, 15, 6);
+  wood(16, 602, 358, 22, 8);
+  pig(79, 669, 0.74, true);
+  bunny(314, 665, 0.69, true, 0, 0.7);
+  button(195, 760, 240, 58, '回到糖摊', true);
+}
+function demo(i, y, t) {
+  const f = (t % 2000) / 2000,
+    meet = Math.min(1, Math.max(0, (f - 0.16) * 3)),
+    done = f > 0.54;
+  const candy = (x, v, col, bridge = false) => sweet(x, y + v, 0.69, { color: col, bridge }, t, done, i >= 3);
+  if (i < 3) {
+    const a = 1 - 0.29 * meet;
+    for (const d of [-1, 1]) {
+      if (i === 1) candy(d * 21 * a, 0, 2);
+      else candy(0, d * (i === 0 ? 40 : 22) * a, i ? 1 : 0);
+    }
+    if (i === 0) candy(0, 0, 0);
+    if (i === 1) {
+      candy(-19, -35 * a, 0);
+      candy(-19, 35 * a, 0);
+    }
+    if (f > 0.47)
+      fade((f - 0.47) * 5, () => {
+        glow(0, y, 53);
+        sweet(0, y, 1.27, { color: i, bridge: true }, t, true);
+      });
+  } else {
+    candy(0, -21, 1, true);
+    if (i === 3) {
+      for (const d of [-1, 1]) {
+        if (d === 1 && done) continue;
+        const x = d * 19;
+        group(x, y + 26 + meet * 13, 1, () => path('M-8 -5L0 4L8 -5', null, rose, 5));
+      }
+    }
+    if (i === 4) {
+      for (let j = -1; j <= 1; j++)
+        rect(j * 21 - 8, y + 15, 16, 30, 5, j < 0 || done ? gold : '#ddae82', ink, 2);
+      if (done) label('+2', 0, y + 30, 20, ink);
+    }
+    if (i === 5) {
+      candy(0, 16, 2);
+      fade(done ? 1 - (f - 0.54) * 3 : 1, () =>
+        candy(done ? (f - 0.54) * 98 : 0, 49 - (done ? (f - 0.54) * 70 : 0), 0)
+      );
+    }
+  }
+  if (done)
+    for (let n = 0; n < 7; n++)
+      spark(40 * Math.sin(n * 3), y + 48 * Math.cos(n * 3), 4 + 3 * Math.sin(f * 17), '#fffef2');
+}
+function blessing(s, t) {
+  rect(0, 0, 390, 844, 0, '#28152cbb');
+  glow(195, 400, 240, '#ffce6444');
+  bunny(195, 192, 0.84, true, 0, 0.5 + 0.5 * Math.sin(t / 210));
+  label(s.choice === 1 ? '造糖秘方' : '拉丝奇效', 195, 260, 36, cream, 900, 275, ink, 8);
+  label('第 ' + s.turn + ' 手   ·   选一份甜蜜祝福', 195, 303, 16, '#ffdf96');
+  (s.choice === 1 ? recipes : talents).forEach((name, i) => {
+    group(73 + i * 122, 451, 1, () => {
+      rect(-55, -103, 110, 231, 20, '#883444', ink, 2);
+      rect(
+        -55,
+        -109,
+        110,
+        231,
+        20,
+        grad(-109, 231, '#fffadf', ['#ffb494', '#f6c768', '#a8dd9b'][i]),
+        cream,
+        3
+      );
+      rect(-50, -104, 100, 221, 17, null, '#bb664388', 1.5);
+      crown(0, -109, 16);
+      label(name, 0, -74, 21, ink, 900, 98);
+      demo(i + (s.choice === 1 ? 0 : 3), -1, t);
+      dot(0, 89, 18, '#cb3a4e');
+      dot(0, 86, 18, '#ff5c5b', cream, 2);
+      path('M-8 86L-2 92L9 80', null, cream, 3.5);
+    });
+  });
+  for (let i = 0; i < 24; i++)
+    spark(20 + ((i * 83) % 357), (i % 2 ? 604 : 114) + 20 * Math.sin(i + t / 470), 3 + (i % 4));
+}
+function miniature(lanes, route, x, y, partner) {
+  group(x, y, 1, () => {
+    rect(-73, -107, 146, 214, 10, grad(-107, 214, '#402446', '#884454'), ink, 2);
+    const pt = (j, k) => [(j - 1.5) * 31 + 3 * Math.sin(k * 0.58 - 0.8), -90 + k * 17.8];
+    for (let j = 0; j < 4; j++) {
+      c.beginPath();
+      for (let k = 0; k < 11; k++) c.lineTo(...pt(j, k));
+      paint(null, '#f4b460', 2);
+      lanes[j].forEach((b, k) => sweet(...pt(j, k), 0.382, { color: b % 4, bridge: b >= 4 }));
+    }
+    if (route.length) {
+      c.beginPath();
+      for (const p of route) c.lineTo(...pt(...p));
+      paint(null, '#ff5572', 6);
+      paint(null, '#fff8a8', 3);
+      for (const p of route) dot(...pt(...p), 3.8, '#fff8d8', '#ee8d21', 1);
+    }
+    if (partner !== undefined) pig(...pt(partner, lanes[partner].length - 2), 0.24, true);
+  });
+}
+function finish(ui, t) {
+  const s = ui.data.game,
+    h = s.highlight;
+  night(false, t);
+  roundIcon(354, 48, 'home');
+  label(s.end === 'complete' ? '60 手圆满收摊' : '今晚也甜满啦', 195, 112, 31, cream, 900, 270, ink, 6);
+  label(s.score, 195, 169, 56, '#ffdf73', 900, 247, ink, 7);
+  label(
+    (s.daily ? '今日共串' : '蜜糖夜市') + '  ·  ' + s.turn + ' 手  ·  ' + s.waves + ' 波合缝',
+    195,
+    215,
+    16,
+    cream
+  );
+  group(
+    195,
+    421,
+    1,
+    () => {
+      rect(-170, -167, 340, 357, 12, '#421b3688');
+      rect(-170, -173, 340, 356, 10, '#fff9e3', '#ffdea3', 2);
+      group(
+        0,
+        -171,
+        1,
+        () => {
+          rect(-52, -11, 104, 22, 2, '#ffad83dc');
+          for (let i = 0; i < 6; i++) heart(-41 + 16 * i, 0, 4, cream);
+        },
+        -0.09
+      );
+      label('今日名场面', 0, -136, 22, ink);
+      miniature(h.before, h.path, -81, -5, h.partner ? h.j : undefined);
+      miniature(h.after, [], 81, -5);
+      dot(0, -6, 14, rose, cream, 2);
+      path('M-7 -6H7M1 -12L7 -6L1 0', null, cream, 3);
+      label('拉丝前', -81, 119, 14);
+      label('爆发后', 81, 119, 14);
+      label(caption(h), 0, 152, 17, '#c73247', 800, 316);
+    },
+    -0.023
+  );
+  button(195, 660, 272, 57, '再串一局', true, 'play', 24);
+  button(195, 731, 272, 51, '同局再冲一次');
+  button(195, 798, 272, 48, '复制高光战绩', false, 'copy', 18);
+}
+
+// view/board
+
+
+
+const ease = (u) => 1 - (1 - Math.max(0, Math.min(1, u))) ** 3;
+function track(j) {
+  c.beginPath();
+  for (let k = -1; k <= 10.7; k += 0.1) {
+    const { x, y } = position(j, k);
+    c.lineTo(x, y);
+  }
+  paint(null, '#a5593e', 9);
+  paint(null, '#ed9754', 6);
+  paint(null, '#ffd489', 3);
+  for (let k = 0.42; k < 10.7; k += 0.48) {
+    const { x, y } = position(j, k);
+    oval(x, y, 1, 3, '#fff6bc', null, 0, -0.23);
+  }
+}
+function pot(s, j, t, preview) {
+  const { x } = position(j, 0);
+  group(x, 109, 1, () => {
+    const inc = preview?.m.incoming[j],
+      colors = inc ? inc.map((b) => b.color) : s.queues[j].colors.slice(0, 2);
+    const lit = inc?.length > 0;
+    if (lit) glow(0, -3, 51, '#ffcf5ccc');
+    for (let i = -1; i <= 1; i++) {
+      const p = (t / 1400 + i * 0.34 + j * 0.24) % 1;
+      fade(0.55 * (1 - p), () => oval(13 * i + 3 * Math.sin(p * 7), -17 - p * 16, 2 + 2 * p, 4, '#fff2c0'));
+    }
+    oval(0, -2, 26, 8, '#6c3634', '#fba34f', 3);
+    for (const d of [-1, 1]) oval(d * 24, 5, 5, 4, null, '#e88a3f', 3.2);
+    if (colors.length <= 3) {
+      if (lit) rect(-29, -36, 58, 38, 12, grad(-36, 38, '#773145', '#42213e'), gold, 1.6);
+      colors.forEach((color, i) =>
+        sweet(
+          (i - (colors.length - 1) / 2) * (colors.length === 3 ? 18 : 23),
+          lit ? -19 : -10,
+          colors.length === 3 ? 0.41 : lit ? 0.55 : 0.49,
+          { color }
+        )
+      );
+    } else {
+      // Queue order reads left to right, starting on the top row.
+      const rows = Math.ceil(colors.length / 3),
+        scale = rows >= 4 ? 0.26 : 0.304;
+      rect(-25, -39, 50, 43, 7, '#633243', gold, 1.6);
+      colors.forEach((color, i) =>
+        sweet(((i % 3) - 1) * 15, -32 + Math.floor(i / 3) * (rows >= 4 ? 10.6 : 13.4), scale, { color })
+      );
+    }
+    path('M-24 0H24Q23 20 0 20Q-23 20 -24 0Z', grad(0, 20, '#ffcb66', '#cd6632', '#914221'), ink, 2);
+    rect(-26, -2, 52, 6, 3, grad(-2, 6, '#fff29f', '#ffb34d'), lit ? '#fff9cc' : '#ac572d', 1.5);
+    path('M-17 7Q-15 11 -11 12', null, '#ffdf88', 2);
+    if (inc && inc.length) label('+' + inc.length, 0, 11, 12, cream);
+    else heart(0, 10, 5, '#ffdd6f');
+  });
+}
+function tray(s, j, t, preview, target) {
+  const { x } = position(j, 10),
+    n = s.lanes[j].length;
+  const check = n === 11 && preview,
+    safe = check && preview.after[j].length <= 9;
+  const col = safe || target ? '#86f8a7' : n === 11 ? '#ff4c48' : n === 10 ? '#ff9361' : '#ffeab1';
+  const pulse = Math.sin(t / (n === 11 ? 125 : 244));
+  group(x, 718, 1, () => {
+    if (n >= 10 || target) {
+      glow(0, 0, 52, col + '88');
+      oval(0, 0, 27 + 2 * pulse, 16 + 2 * pulse, null, col, 2);
+    }
+    oval(0, 3, 25, 12, '#783735', ink, 2);
+    oval(0, -1, 25, 11, grad(-10, 20, col, '#d9864c'), col, 2);
+    if (safe || target) path('M-8 -1L-2 4L8 -6', null, '#28633a', 3.7);
+    else if (n === 11) label(check ? '未脱险' : '救场', 0, -1, 12, '#fffbdc', 900, 43);
+    else label(n + ' / 11', 0, -1, 12, ink, 800, 41);
+  });
+}
+function animateTurn(ui, from, result, t) {
+  const { state: s, m, after } = result;
+  for (let j = 0; j < 4; j++) {
+    const old = from.lanes[j],
+      dest = s.lanes[j],
+      events = m.events.filter((e) => e.j === j);
+    const active = m.route.includes(j);
+    if (!active && !m.incoming[j].length && !m.shuffled) continue;
+    const frames = [];
+    let a = old;
+    function remove(items, at, mid, gold = false, duration = 95, snap = false) {
+      const next = a.filter((b) => !items.some((item) => item.id === b.id));
+      frames.push({ at, a, next, mid, gold, duration, snap });
+      a = next;
+    }
+    if (m.partner && active) {
+      for (let i = 0; i < 3; i++) remove([a.at(-1)], 115 + 92 * i, a.length - 1, false, 90);
+    } else if (active) {
+      const gap = m.gaps[j];
+      remove(gap.removed, 0, old.indexOf(gap.removed[0]) + (gap.n - 1) / 2);
+      for (const e of events) remove(e.beads, 95 + (e.wave - 1) * 110, e.k - 0.5, e.gold, 95, true);
+      const tail = m.tails.find((b) => b.j === j);
+      if (tail) remove([tail.bead], 95 + events.length * 110, a.length - 1, true, 65);
+    }
+    const last = frames.at(-1),
+      dropAt = last ? last.at + last.duration : 0;
+    const duration = dropAt + (m.incoming[j].length || m.shuffled ? 116 : 0);
+    const oldAnim = ui.anim[j];
+    const previous = !active && oldAnim && oldAnim.t + oldAnim.duration > t ? oldAnim : null;
+    // An automatic top-up can land on a lane still finishing the previous stroke.
+    ui.anim[j] = {
+      frames,
+      after: after[j],
+      dest,
+      dropAt,
+      t: previous ? previous.t + previous.duration : t,
+      duration,
+      previous,
+    };
+  }
+  ui.fx.push({ m, t });
+  ui.settle = ui.anim.reduce((end, a) => Math.max(end, a.t + a.duration), t);
+}
+// Each visible identity is retained through contraction, then through the top drop.
+function frame(anim, t) {
+  const age = t - anim.t;
+  if (age < 0 && anim.previous) return frame(anim.previous, t);
+  if (age >= anim.duration) return null;
+  const f = anim.frames.find((v) => age < v.at + v.duration);
+  if (f) {
+    const u = ease((age - f.at) / f.duration);
+    return f.a.map((b, k) => {
+      const idx = f.next.findIndex((n) => n.id === b.id);
+      if (idx < 0 && f.snap) {
+        const p = Math.max(0, (age - f.at) / f.duration);
+        return {
+          b,
+          k: k + (f.mid - k) * u,
+          scale: 1 - 0.89 * p ** 4,
+          gold: f.gold,
+          joy: true,
+          angle: (k < f.mid ? 0 : Math.PI) * u,
+        };
+      }
+      return {
+        b,
+        k: k + ((idx < 0 ? f.mid : idx) - k) * u,
+        scale: idx < 0 ? 1 - u : 1 + 0.08 * Math.sin(u * Math.PI),
+        gold: f.gold && idx < 0,
+      };
+    });
+  }
+  const u = ease((age - anim.dropAt) / 116);
+  return anim.dest.map((b, k) => {
+    const idx = anim.after.findIndex((item) => item.id === b.id);
+    const start = idx < 0 ? k + anim.after.length - anim.dest.length : idx;
+    return { b, k: start + (k - start) * u, scale: 1 };
+  });
+}
+// A buffered press refers to the bead currently under the finger. A newly
+// occupied slot cannot stand in for a removed ID, even late in the animation.
+function bufferedHit(anim, j, p, t) {
+  const ready = anim.t + anim.duration;
+  if (ready <= t || ready - t > 100) return null;
+  let distance = 28.001,
+    id;
+  for (const cell of frame(anim, t)) {
+    const pos = position(j, cell.k),
+      d = Math.hypot(pos.x - p.x, pos.y - p.y);
+    if (pos.y >= 112 && cell.scale > 0.1 && d < distance) {
+      id = cell.b.id;
+      distance = d;
+    }
+  }
+  const k = anim.dest.findIndex((b) => b.id === id);
+  return k < 0 ? null : { q: { j, k, id }, ready, moves: [] };
+}
+function link(route, s, t, hint = false) {
+  if (!route?.length) return;
+  c.save();
+  const coords = route.map((p) => position(p.j, p.k));
+  c.beginPath();
+  c.rect(0, 0, 390, 844);
+  for (const { x, y } of coords) {
+    c.moveTo(x + 12, y);
+    c.arc(x, y, 12, 0, tau);
+  }
+  c.clip('evenodd');
+  const rainbowPath = route.some((p) => s.lanes[p.j][p.k].bridge);
+  function stroke(w, col, shift = 0) {
+    c.beginPath();
+    for (const { x, y } of coords) c.lineTo(x + shift, y + shift);
+    paint(null, col, w);
+  }
+  stroke(hint ? 7 : 10, hint ? '#ffe99b' : '#f49147');
+  if (rainbowPath && !hint) rainbow.forEach((col, i) => stroke(5, col, i * 1.55 - 4.65));
+  else stroke(hint ? 3 : 5, '#fff5a4');
+  stroke(2.6, '#fffef0');
+  c.restore();
+  const phase = 0.28 + 0.44 * ((t / 750) % 1);
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1],
+      b = coords[i];
+    spark(a.x + (b.x - a.x) * phase, a.y + (b.y - a.y) * phase, 6, 'white');
+  }
+}
+function partner(ui, t) {
+  const s = ui.data.game,
+    ready = s.energy === 12,
+    pulse = Math.sin(t / 173);
+  const event = ui.fx.findLast((f) => f.m.partner && t - f.t < 590);
+  const bob = ready ? pulse * 3 : 0;
+  wood(-8, 750, 406, 100, 19);
+  rect(15, 759, 360, 76, 25, '#773746', '#ffcd80', 2);
+  rect(111, 800, 240, 25, 12, '#4f253b');
+  for (let i = 0; i < 12; i++) {
+    rect(
+      116 + 19.3 * i,
+      804,
+      17.1,
+      17,
+      5,
+      i < s.energy ? grad(803, 19, '#fff692', '#ffb32c', '#f97824') : '#976055'
+    );
+    if (i < s.energy) rect(119 + 19.3 * i, 806, 10, 3, 1.5, '#fff5bc');
+    c.beginPath();
+    c.arc(62, 791, 41, (i * tau) / 12 + 0.044, ((i + 1) * tau) / 12 - 0.044);
+    paint(null, i < s.energy ? gold : '#aa6659', 4);
+  }
+  if (ready) glow(62, 785, 71, '#ffda70aa');
+  if (!event) {
+    pig(62, 787 + bob, 0.662, ready, -0.08);
+    fork(92, ready ? 764 + bob : 787, 0.72, 0.3);
+  }
+  const critical = danger(s).length;
+  const text = ui.aim
+    ? '选一串，炫掉底下三颗'
+    : critical
+      ? '红托救场，消到 9 颗'
+      : ready
+        ? '点猪猪，炫掉三颗'
+        : s.turn < 2
+          ? '划过相邻同色小猪'
+          : s.turn >= 36
+            ? '黄金拉丝已觉醒'
+            : '围巾猪猪';
+  label(text, 204, 782, 16, cream, 800, 182);
+  label(s.energy + ' / 12', 319, 782, 15, '#ffdb7d', 800, 60);
+  if (event) {
+    const u = (t - event.t) / 590,
+      a = Math.min(1, u * 4, (1 - u) * 4);
+    const dest = position(event.m.j, Math.min(10, s.lanes[event.m.j].length + 1));
+    const x = 62 + (dest.x - 62) * a,
+      y = 787 + (dest.y - 787) * a - 53 * Math.sin(a * Math.PI);
+    glow(x, y, 72);
+    pig(x, y, 0.72 + 0.13 * a, true, 0.15 * Math.sin(t / 36), u > 0.22);
+  }
+}
+function hud(ui, t) {
+  const s = ui.data.game,
+    cheer = ui.fx.some((f) => t - f.t < 690 && (f.m.W || f.m.saved));
+  rect(0, 0, 390, 65, 0, grad(0, 65, '#56263d', '#8d4144'), '#441c38', 2);
+  rect(49, 10, 219, 46, 22, '#50243d', '#f8ac5c', 1.6);
+  label('蜜糖分', 99, 23, 12, '#ffc884');
+  label(s.score, 99, 42, 23, cream, 900, 85);
+  rect(151, 19, 1.6, 28, 1, '#ad6460');
+  label(s.daily ? '今日共串' : '已串', 205, 23, 12, '#ffc884');
+  label(s.turn + ' / 60', 205, 42, 20, cream);
+  roundIcon(25, 32, 'home');
+  roundIcon(365, 32, ui.data.muted ? 'mute' : 'sound');
+  bunny(307, 39, 0.394, !!cheer, Math.sin(t / 440) * 0.07, cheer ? 0.5 + Math.sin(t / 85) * 0.5 : 0);
+  if (ui.hint) {
+    group(
+      283,
+      56,
+      1,
+      () => {
+        path('M0 0L-12 -28', null, gold, 3);
+        spark(-12, -28, 10);
+      },
+      Math.sin(t / 206) * 0.23
+    );
+  }
+  rect(0, 62, 390, 4, 2, '#de7242');
+  if (s.turn) rect(0, 62, (390 * s.turn) / 60, 4, 2, '#ffe78b');
+}
+function effects(ui, t) {
+  for (const { t: start, m } of ui.fx) {
+    const age = t - start;
+    for (const e of m.events) {
+      const u = (age - 148 - (e.wave - 1) * 110) / 405;
+      if (u < 0 || u >= 1) continue;
+      const { x, y } = position(e.j, e.k - 0.5);
+      fade(1 - u, () => {
+        glow(x, y, 45 + u * 16, e.gold ? '#ffd554ee' : '#fffeb4bb');
+        for (let i = 0; i < 11; i++) {
+          const a = i * 2.4,
+            r = 9 + u * (31 + i * 2);
+          spark(x + Math.sin(a) * r, y + Math.cos(a) * r + u * u * 23, 4 + (i % 4), i % 2 ? gold : cream, a);
+        }
+      });
+    }
+    if (age < 730) {
+      const j = m.route[0],
+        base = m.partner ? 635 : position(j, m.gaps[j].k).y;
+      const x = m.partner ? 195 : position(j, 0).x;
+      fade((730 - age) / 270, () =>
+        label(
+          m.partner ? '一口炫三颗！' : '+' + m.points,
+          x,
+          Math.max(145, base - 26) - age * 0.065,
+          23,
+          '#fff5a4',
+          900,
+          200,
+          ink,
+          4
+        )
+      );
+    }
+  }
+  if (ui.bubble && ui.bubble.until > t && !ui.data.game.choice) {
+    const w = Math.min(263, ui.bubble.text.length * 16 + 31);
+    rect(307 - w, 68, w, 33, 13, '#fff7d8', ink, 2);
+    path('M275 70L286 60L290 71', '#fff7d8');
+    label(ui.bubble.text, 307 - w / 2, 85, 15, ink, 800, w - 15);
+  }
+}
+function board(ui, t) {
+  const s = ui.data.game,
+    route = ui.path,
+    possible = route.length ? neighbors(s, route) : [];
+  night(true, t);
+  for (let j = 0; j < 4; j++) track(j);
+  for (let j = 0; j < 4; j++) {
+    const lane = s.lanes[j],
+      cells = ui.anim[j] && frame(ui.anim[j], t);
+    if (tailLink(lane)) {
+      const p = position(j, 9),
+        q = position(j, 10);
+      rect(q.x - 26, p.y - 25, 52, 103, 26, '#ffc43666', '#ffff97', 3);
+      spark(q.x, q.y - 26, 8);
+    }
+    for (const item of cells || lane.map((b, k) => ({ b, k, scale: 1 }))) {
+      const { b, k, scale } = item,
+        { x, y } = position(j, k);
+      if (y < 112 || scale < 0.02) continue;
+      const sel = route.some((p) => p.id === b.id),
+        suggest = ui.hint?.some((p) => p.id === b.id);
+      const canJoin = possible.some((p) => p.id === b.id);
+      if (sel || suggest || canJoin) {
+        const r = 26 + (sel ? 0 : 1.5 * Math.sin(t / 155));
+        glow(x, y, 41, '#ffdc6eaa');
+        dot(x, y, r, null, sel ? '#fffbb2' : '#fff193', sel ? 4 : 2.6);
+        if (canJoin) {
+          dot(x, y, 28, null, '#fff8bc', 1.4);
+          spark(x - 20, y - 18, 6, 'white');
+          spark(x + 19, y + 19, 5, 'white');
+        }
+      }
+      if (item.gold) glow(x, y, 40);
+      sweet(
+        x,
+        y,
+        scale * (sel ? 1.134 : 1.036),
+        b,
+        t,
+        sel || item.joy,
+        s.turn >= 36,
+        lane.length >= 10 && k === lane.length - 1,
+        item.angle
+      );
+    }
+    const target = ui.aim && ui.target === j;
+    tray(s, j, t, ui.preview, target);
+    if (ui.aim) {
+      const pt = position(j, lane.length - 3);
+      rect(pt.x - 26, pt.y - 25, 53, 155, 26, '#ffd55922', target ? '#8ef7a0' : '#ffed86', 3);
+    }
+  }
+  if (ui.hint) fade(0.55 + 0.36 * Math.sin(t / 250), () => link(ui.hint, s, t, true));
+  fade(0.75, () => link(route, s, t));
+  for (let j = 0; j < 4; j++) pot(s, j, t, ui.preview);
+  hud(ui, t);
+  partner(ui, t);
+  effects(ui, t);
+}
+
+// main
+
+
+
+
+
+
+
+
+
+const canvas = document.querySelector('canvas'),
+  ctx = canvas.getContext('2d', { alpha: false });
+const stage = document.getElementById('stage');
+const now = () => performance.now();
+let storage;
+try {
+  storage = window.localStorage;
+} catch {}
+const data = loadGame(storage),
+  synth = new Synth(data.muted);
+const ui = {
+  data,
+  names: dedication(location.search),
+  screen: data.game && data.inside ? 'board' : 'home',
+  path: [],
+  preview: null,
+  fx: [],
+  anim: [],
+  settle: 0,
+  aim: false,
+  target: -1,
+  hint: null,
+  idle: now(),
+  taps: 0,
+  lastTap: 0,
+  secret: false,
+  gesture: null,
+  bubble: null,
+  toast: null,
+};
+const persist = () => save(storage, data);
+function scene(t = now()) {
+  if (ui.screen !== 'board') return ui.screen;
+  if (t >= ui.settle) {
+    if (data.game.end) return 'finish';
+    if (data.game.choice) return 'choice';
+  }
+  return 'board';
+}
+function draw(t = now()) {
+  const page = scene(t);
+  if (page === 'home') home(ui, t);
+  else if (page === 'shelf') shelf(ui, t);
+  else if (page === 'finish') finish(ui, t);
+  else {
+    ui.fx = ui.fx.filter((f) => t - f.t < 1300);
+    if (!ui.hint && !ui.aim && !ui.gesture && playable(data.game) && t - ui.idle >= 3000 && t >= ui.settle)
+      ui.hint = best(data.game);
+    board(ui, t);
+    if (page === 'choice') blessing(data.game, t);
+  }
+  if (ui.toast && ui.toast.until > t) {
+    rect(38, 689, 314, 39, 18, ink, cream, 1.5);
+    label(ui.toast.text, 195, 709, 16, cream);
+  }
+  if (canvas.dataset.page !== page) {
+    canvas.dataset.page = page;
+    canvas.setAttribute(
+      'aria-label',
+      {
+        home: '猪猪串串贴，开始串串，今日共串，记忆小橱窗',
+        board: '连划相邻同色小猪，松手抽取',
+        choice: '选择一份祝福',
+        finish: '今日名场面，重玩或复制战绩',
+        shelf: '夜市记忆小橱窗',
+      }[page]
+    );
+  }
+}
+function resize() {
+  const box = stage.getBoundingClientRect(),
+    scale = Math.min(box.width / 390, box.height / 844);
+  canvas.style.width = 390 * scale + 'px';
+  canvas.style.height = 844 * scale + 'px';
+  const px = Math.min(4, Math.max(1, devicePixelRatio * scale));
+  canvas.width = Math.round(390 * px);
+  canvas.height = Math.round(844 * px);
+  use(ctx);
+  ctx.setTransform(canvas.width / 390, 0, 0, canvas.height / 844, 0, 0);
+  draw();
+}
+function clearInput() {
+  ui.path = [];
+  ui.preview = null;
+  ui.hint = null;
+  ui.gesture = null;
+  ui.idle = now();
+  ui.target = -1;
+}
+function navigate(screen) {
+  clearInput();
+  Object.assign(ui, {
+    screen,
+    secret: false,
+    taps: 0,
+    aim: false,
+    bubble: null,
+    toast: null,
+    anim: [],
+    fx: [],
+    settle: 0,
+  });
+  data.inside = screen === 'board';
+  persist();
+  draw();
+}
+function start(seed, daily = false) {
+  if (seed === undefined) {
+    seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    if (seed === data.game?.seed) seed = (seed + 1) >>> 0;
+  }
+  if (data.game && data.game.daily !== daily) data.other = data.game;
+  data.game = create(seed, daily);
+  data.beaten = false;
+  navigate('board');
+}
+function enter(daily) {
+  const current = data.game?.daily === daily ? data.game : data.other;
+  if (current && !current.end && (!daily || current.seed === dailySeed())) {
+    if (current !== data.game) [data.game, data.other] = [current, data.game];
+    navigate('board');
+  } else start(daily ? dailySeed() : undefined, daily);
+}
+function commit(result, began) {
+  if (!result) return;
+  const old = data.game,
+    { state: s, m } = result;
+  data.game = s;
+  data.medals |= s.medals;
+  const record = data.record > 0 && !data.beaten && s.score > data.record;
+  if (record) data.beaten = true;
+  data.record = Math.max(data.record, s.score);
+  persist();
+  const t = now();
+  ui.commitMs = t - began;
+  ui.aim = false;
+  clearInput();
+  animateTurn(ui, old, result, t);
+  synth.play(
+    m,
+    s.lanes.some((a, j) => a.length >= 10 && a.length > old.lanes[j].length)
+  );
+  const text = m.saved
+    ? '差一颗就串满，神救场！'
+    : m.b === 2
+      ? '两颗彩虹糖连成龙啦！'
+      : m.R === 4
+        ? '四条串一起合上啦！'
+        : m.R === 3
+          ? '三条串齐响，太神啦！'
+          : m.R === 2
+            ? '两根串一起合上啦！'
+            : m.H + m.X >= 10
+              ? '一口气串掉 ' + (m.H + m.X) + ' 颗！'
+              : record
+                ? '刷新个人纪录啦！'
+                : '';
+  ui.bubble = text ? { text, until: t + 1210 } : null;
+}
+async function copyScore() {
+  const s = data.game;
+  const text =
+    ui.names.from +
+    '，快看' +
+    ui.names.to +
+    '的《猪猪串串贴》！' +
+    (s.daily ? '今日共串 ' + s.seed + '，' : '') +
+    s.turn +
+    ' 手拿下 ' +
+    s.score +
+    ' 分。' +
+    caption(s.highlight) +
+    '！';
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    document.body.append(box);
+    box.select();
+    box.setSelectionRange(0, text.length);
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {}
+    box.remove();
+    if (!copied) {
+      window.prompt('长按复制高光战绩', text);
+      return;
+    }
+  }
+  ui.toast = { text: '已复制，发给' + ui.names.from + '看看吧！', until: now() + 1500 };
+}
+function action(p) {
+  const page = scene(),
+    s = data.game;
+  const inside = (x, y, w, h) => Math.abs(p.x - x) <= w / 2 && Math.abs(p.y - y) <= h / 2;
+  if (page === 'home') {
+    if (ui.secret) return 'secret';
+    if (inside(360, 35, 53, 55)) return 'mute';
+    if (inside(291, 385, 139, 218)) return 'bunny';
+    if (inside(195, 588, 282, 72)) return 'play';
+    if (inside(195, 668, 229, 55)) return 'daily';
+    if (inside(195, 769, 349, 94)) return 'shelf';
+  } else if (page === 'shelf') {
+    if (inside(354, 75, 55, 55) || inside(195, 760, 247, 65)) return 'home';
+  } else if (page === 'finish') {
+    if (inside(354, 48, 50, 50)) return 'home';
+    if (inside(195, 660, 280, 64)) return 'new';
+    if (inside(195, 731, 276, 56)) return 'retry';
+    if (inside(195, 798, 276, 54)) return 'copy';
+  } else if (page === 'choice') {
+    for (let i = 0; i < 3; i++) if (inside(73 + i * 122, 457, 115, 251)) return 'pick' + i;
+  } else {
+    if (inside(365, 32, 49, 58)) return 'mute';
+    if (inside(25, 32, 49, 58)) return 'home';
+    if (!playable(s)) return '';
+    if (inside(62, 791, 108, 99)) return 'pig';
+    return ui.aim ? 'aim' : 'path';
+  }
+  return '';
+}
+function tap(key) {
+  const s = data.game;
+  if (key === 'mute') {
+    data.muted = synth.toggle();
+    persist();
+  }
+  if (key === 'bunny') {
+    if (now() - ui.lastTap > 1150) ui.taps = 0;
+    ui.lastTap = now();
+    ui.secret = ++ui.taps >= 5;
+    synth.select(ui.taps);
+  } else ui.taps = 0;
+  if (key === 'secret') ui.secret = false;
+  if (key === 'play' || key === 'daily') enter(key === 'daily');
+  if (key === 'home' || key === 'shelf') navigate(key);
+  if (key === 'new') start();
+  if (key === 'retry') start(s.seed, s.daily);
+  if (key === 'copy') copyScore();
+  if (key.startsWith('pick')) {
+    data.game = choose(s, Number(key.at(-1)));
+    persist();
+    synth.chord(0);
+    ui.bubble = null;
+  }
+  draw();
+}
+function coords(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: ((e.clientX - r.left) * 390) / r.width, y: ((e.clientY - r.top) * 844) / r.height };
+}
+function aimAt(p) {
+  if (p.y < 87 || p.y > 740 || p.x < 50 || p.x > 340) return -1;
+  const k = Math.max(0, Math.min(10, (p.y - 162) / 52));
+  return Math.max(0, Math.min(3, Math.round((p.x - position(0, k).x) / 62)));
+}
+function free(j, t) {
+  const a = ui.anim[j];
+  return !a || t >= a.t + a.duration;
+}
+function begin(p, t, g) {
+  const s = data.game;
+  const q = hit(s, p, (j) => free(j, t));
+  if (q) {
+    ui.path = [q];
+    synth.select(1);
+    return;
+  }
+  for (let j = 0; j < 4; j++) {
+    if (free(j, t)) continue;
+    g.pending = bufferedHit(ui.anim[j], j, p, t);
+    if (g.pending) return;
+  }
+}
+function drag(g, p, t) {
+  if (g.pending) {
+    g.pending.moves.push(p);
+    return;
+  }
+  if (g.key === 'path' && ui.path.length) {
+    const before = ui.path;
+    ui.path = sweep(
+      data.game,
+      before,
+      g.last,
+      p,
+      (j) => free(j, t),
+      (n, back) => synth.select(n, back)
+    );
+    if (before.at(-1)?.id !== ui.path.at(-1)?.id) ui.preview = resolve(data.game, ui.path);
+  } else if ((g.key === 'pig' || g.key === 'aim') && ui.aim) ui.target = aimAt(p);
+  g.last = p;
+}
+function release(g, p) {
+  if (g.pending) {
+    g.end = p;
+    return;
+  }
+  const began = now();
+  drag(g, p, began);
+  const key = g.key,
+    route = ui.path,
+    target = ui.target;
+  clearInput();
+  if (key === 'path') commit(resolve(data.game, route), began);
+  else if (key === 'pig' || key === 'aim') {
+    if (ui.aim && target >= 0) commit(rescue(data.game, target), began);
+    else if (key === 'aim' || g.wasAiming) ui.aim = false;
+  } else if (key && key === action(p)) tap(key);
+  draw();
+}
+function flush(t) {
+  const g = ui.gesture,
+    pending = g?.pending;
+  if (!pending || pending.ready > t) return;
+  const { q, moves } = pending;
+  g.pending = null;
+  if (data.game.lanes[q.j]?.[q.k]?.id !== q.id) {
+    clearInput();
+    return;
+  }
+  ui.path = [q];
+  synth.select(1);
+  for (const p of moves) drag(g, p, t);
+  if (g.end) release(g, g.end);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
+  flush(now());
+  if (ui.gesture) return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = coords(e),
+    key = action(p);
+  if (key !== 'mute') synth.wake();
+  clearInput();
+  ui.bubble = null;
+  const g = (ui.gesture = { id: e.pointerId, key, last: p, wasAiming: ui.aim });
+  if (key === 'pig' && data.game.energy === rules.energyCapacity) ui.aim = true;
+  if (key === 'aim') ui.target = aimAt(p);
+  if (key === 'path') begin(p, now(), g);
+  draw();
+});
+canvas.addEventListener('pointermove', (e) => {
+  const g = ui.gesture;
+  if (!g || g.id !== e.pointerId || g.end) return;
+  for (const sample of e.getCoalescedEvents?.() || []) drag(g, coords(sample), now());
+  drag(g, coords(e), now());
+});
+canvas.addEventListener('pointerup', (e) => {
+  const g = ui.gesture;
+  if (g?.id === e.pointerId && !g.end) release(g, coords(e));
+});
+function cancel() {
+  clearInput();
+  ui.aim = false;
+}
+canvas.addEventListener('pointercancel', cancel);
+window.addEventListener('blur', cancel);
+function loop() {
+  const t = now();
+  flush(t);
+  draw(t);
+  requestAnimationFrame(loop);
+}
+if (location.hash === '#cover') {
+  canvas.width = canvas.height = 960;
+  canvas.style.width = canvas.style.height = '960px';
+  cover(ctx);
+  canvas.dataset.page = 'cover';
+} else {
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(loop);
+}
+
+</script>
+</body>
+</html>

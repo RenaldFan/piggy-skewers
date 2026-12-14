@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#362443">
+<title>猪猪串串贴 · 兔兔夜市蜜糖摊</title>
+<meta name="description" content="划过同色小猪，合缝爆糖。和围巾猪猪一起守住兔兔的夜市蜜糖摊。">
+<meta property="og:title" content="猪猪串串贴 · 兔兔夜市蜜糖摊">
+<meta property="og:description" content="拉一串小猪，听糖壳轻响。今晚 60 手，来比比谁的高光更甜！">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{BASE}}/">
+<meta property="og:image" content="{{BASE}}/share-cover.jpg">
+<meta property="og:image:width" content="960">
+<meta property="og:image:height" content="960">
+<meta property="og:image:alt" content="猪猪与兔兔在暖灯下捧出彩色糖串">
+<link rel="icon" href="data:image/svg+xml,{{ICON}}">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse,#7b4259,#291d3c);user-select:none;-webkit-user-select:none}
+main{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);display:grid;place-items:center;grid-template:100% / 100%}
+canvas{display:block;touch-action:none;-webkit-touch-callout:none;box-shadow:0 0 60px #21112c88}
+</style>
+</head>
+<body>
+<main id="stage"><canvas role="application" aria-label="猪猪串串贴"></canvas></main>
+<script>
+{{CODE}}
+</script>
+</body>
+</html>
